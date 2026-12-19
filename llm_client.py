@@ -16,10 +16,14 @@ class LLMClient:
             timeout=60.0,
             max_retries=0,
         )
+        self.calls = 0
+        self.usage = None
         self._model = model
         self._extra_body = {"reasoning_effort": reasoning_effort} if reasoning_effort else None
 
     def complete(self, system_prompt: str, text: str) -> str:
+        self.calls += 1
+        self.usage = None
         completion = self._client.chat.completions.create(
             model=self._model,
             messages=[
@@ -30,6 +34,8 @@ class LLMClient:
             extra_body=self._extra_body,
         )
 
+        if completion.usage:
+            self.usage = completion.usage.model_dump(include={"prompt_tokens", "completion_tokens"})
         if not completion.choices:
             raise ValueError("Модель не вернула ответ.")
 

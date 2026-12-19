@@ -3,18 +3,18 @@ import logging
 from pydantic import ValidationError
 
 from llm_client import LLMClient
-from prompts import SYSTEM_PROMPT
+from prompts import PROMPTS, Prompt
 from schemas import TextResult
 
 logger = logging.getLogger(__name__)
 
 
-def process_text(text: str, client: LLMClient) -> TextResult:
+def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> TextResult:
     text = text.strip()
     if not text:
         raise ValueError("Входной текст пуст.")
 
-    response = client.complete(SYSTEM_PROMPT, text)
+    response = client.complete(prompt.system_prompt, prompt.render(text))
     try:
         return TextResult.model_validate_json(response)
     except ValidationError as exc:
