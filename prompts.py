@@ -31,7 +31,22 @@ Do not invent facts. Do not include Markdown fences or text outside the JSON obj
 </user_input>""",
 )
 
+SEMANTIC = Prompt(
+    system_prompt=STRUCTURED.system_prompt + """
+
+Use the fields for different purposes:
+- "summary": State the main situation and the user's goal using only the input.
+- "key_points": Select three distinct, important details from the input. Prefer specific facts over repeating the summary.
+- "helpful_response": Address the user's request directly. Put any new advice or questions only here. Do not claim or promise actions outside this chat.
+
+Preserve who must do what and by when. Keep preliminary and final dates distinct.
+Retain what the user already tried and the outcome. Keep hypotheses and unknowns explicit.
+Do not infer a cause from timing or turn a request into a completed action.""",
+    user_template=STRUCTURED.user_template,
+)
+
 PROMPTS = {
     "v0": Prompt(SYSTEM_PROMPT, "{input_text}"),
     "v1": STRUCTURED,
+    "v2": SEMANTIC,
 }
