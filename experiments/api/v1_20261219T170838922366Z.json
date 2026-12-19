@@ -1,0 +1,136 @@
+{
+  "version": "v1",
+  "model": "openrouter/free",
+  "reasoning_effort": "none",
+  "started_at": "2026-12-19T17:08:38.922366+00:00",
+  "calls": 5,
+  "attempts": [
+    {
+      "file": "demo_support.txt",
+      "success": true,
+      "seconds": 3.23,
+      "calls": 1,
+      "generation_id": "gen-1797700119-6ukVKSAMIuLcZxYHcDzT",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 196,
+        "prompt_tokens": 225,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "demo_unclear_request.txt",
+      "success": true,
+      "seconds": 3.52,
+      "calls": 1,
+      "generation_id": "gen-1797700122-i0nNaBguljJzOlNsuv4r",
+      "actual_model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 145,
+        "prompt_tokens": 226,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_meeting.txt",
+      "success": true,
+      "seconds": 1.883,
+      "calls": 1,
+      "generation_id": "gen-1797700125-5J0T2y7nzc8k8LVhpRVD",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 150,
+        "prompt_tokens": 352,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_support.txt",
+      "success": true,
+      "seconds": 1.844,
+      "calls": 1,
+      "generation_id": "gen-1797700127-VyotVNx4MjV8KXZ3CInh",
+      "actual_model": "nvidia/nemotron-3.5-lightning:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 150,
+        "prompt_tokens": 354,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_unclear.txt",
+      "success": true,
+      "seconds": 2.49,
+      "calls": 1,
+      "generation_id": "gen-1797700129-Cs0hB4pPNl20vjdU8Ntl",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 189,
+        "prompt_tokens": 294,
+        "reasoning_tokens": 0
+      }
+    }
+  ],
+  "results": [
+    {
+      "file": "demo_support.txt",
+      "summary": "После обновления приложения скачивание выписки останавливается на 70% с ошибкой соединения, хотя интернет работает в других приложениях.",
+      "key_points": [
+        "Проверить права на доступ к сети и хранилищу в настройках приложения",
+        "Очистить кэш и данные приложения через настройки смартфона",
+        "Убедиться, что обновление установлено полностью, при необходимости переустановить приложение"
+      ],
+      "helpful_response": "Попробуйте проверить разрешения приложения на доступ к интернету и памяти, очистить его кэш и перезагрузить устройство. Если не поможет, удалите приложение и установите его заново из официального магазина. При сохранении ошибки обратитесь в поддержку со скриншотом и моделью телефона."
+    },
+    {
+      "file": "demo_unclear_request.txt",
+      "summary": "Создать памятку для новичков, указав, как найти расписание и задания, а также добавить контакт для вопросов.",
+      "key_points": [
+        "Памятка должна объяснять, где искать расписание и задания",
+        "Добавить раздел с контактом для вопросов",
+        "Указать, что ответственный еще не определен"
+      ],
+      "helpful_response": "Составьте список с пунктами: 1) Как найти расписание, 2) Где брать задания, 3) Контакт для вопросов (указать, что ответственный пока не назначен)."
+    },
+    {
+      "file": "my_meeting.txt",
+      "summary": "Запуск модуля отчётности запланирован на 25 марта. Решено уточнить API-доступ до 14 марта и подготовить тестовый план к 17 марта.",
+      "key_points": [
+        "Готовность разработки составляет 70%",
+        "Риск задержки со стороны подрядчика по API",
+        "Следующая встреча запланирована на 19 марта в 11:00"
+      ],
+      "helpful_response": "Статус открыт, контроль исполнения возложен на Иванова А.С. Рекомендуем соблюдать указанные сроки по задачам."
+    },
+    {
+      "file": "my_support.txt",
+      "summary": "Пользователь не получил письмо подтверждения регистрации, проверял спам и промо-фильтры.",
+      "key_points": [
+        "Пользователь 10 марта зарегистрировался с email ivan.petrov@example.com",
+        "Письмо не пришло, проверялись папки спам и промоакции",
+        "Требуется подтверждение отправки или повторная отправка ссылки"
+      ],
+      "helpful_response": "Проверьте папку «Спам» еще раз. Если письма нет, свяжитесь с поддержкой для повторной отправки ссылки подтверждения."
+    },
+    {
+      "file": "my_unclear.txt",
+      "summary": "Пользователь столкнулся с проблемой работы функции после обновления: кнопка нажимается, но результат некорректен. Перезагрузка и смена браузера не помогли. До дедлайна осталось два дня, требуется помощь.",
+      "key_points": [
+        "Проблема появилась после возможного обновления.",
+        "Кнопка нажимается, но результат неверный или отсутствует.",
+        "Ошибка сохраняется при перезагрузке и в другом браузере."
+      ],
+      "helpful_response": "Попробуйте очистить кэш и cookies браузера, а также проверьте консоль разработчика (F12) на наличие ошибок. Если проблема осталась, напишите в поддержку с описанием действий и скриншотом, указав название функции."
+    }
+  ]
+}

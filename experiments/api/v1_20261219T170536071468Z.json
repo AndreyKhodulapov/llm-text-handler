@@ -1,0 +1,36 @@
+{
+  "version": "v1",
+  "model": "openrouter/free",
+  "reasoning_effort": "none",
+  "started_at": "2026-12-19T17:05:36.071468+00:00",
+  "calls": 1,
+  "attempts": [
+    {
+      "file": "demo_meeting.txt",
+      "success": true,
+      "seconds": 2.908,
+      "calls": 1,
+      "generation_id": "gen-1797699937-U4ZNeMhADt0FycBmTh7H",
+      "actual_model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 150,
+        "prompt_tokens": 231,
+        "reasoning_tokens": 0
+      }
+    }
+  ],
+  "results": [
+    {
+      "file": "demo_meeting.txt",
+      "summary": "Команда договорилась о выпуске тестовой версии формы заявки 18 декабря, проверке Иры до 16 декабря и сборе отзывов Павла после релиза.",
+      "key_points": [
+        "18 декабря — выпуск тестовой версии формы заявки",
+        "Ира проверит поля и тексты ошибок до 16 декабря",
+        "Павел соберёт отзывы пяти коллег после релиза"
+      ],
+      "helpful_response": "Напомните команде о согласованных датах и задачах: тестовая версия 18 декабря, проверка Иры до 16 декабря и сбор отзывов Павла после релиза."
+    }
+  ]
+}

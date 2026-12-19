@@ -29,6 +29,7 @@ def main() -> int:
         help="текстовый файл или каталог с .txt файлами (по умолчанию sample_inputs)",
     )
     parser.add_argument("--record", choices=["api", "local"], help="Сохранить эксперимент в выбранный каталог")
+    parser.add_argument("--skip", metavar="FILE", help="Пропустить один файл каталога по имени")
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -41,6 +42,13 @@ def main() -> int:
         paths = [args.path]
     else:
         parser.error(f"Файл или каталог не найден: {args.path}")
+
+    if args.skip:
+        if not args.path.is_dir() or args.skip not in {path.name for path in paths}:
+            parser.error("--skip требует имя файла из выбранного каталога.")
+        paths = [path for path in paths if path.name != args.skip]
+        if not paths:
+            parser.error("После --skip нет файлов для обработки.")
 
     load_dotenv(PROJECT_DIR / ".env")
     version = os.getenv("PROMPT_VERSION", "v0").strip()
@@ -103,6 +111,7 @@ def main() -> int:
                 "success": success,
                 "seconds": round(perf_counter() - start, 3),
                 "calls": client.calls - before,
+                **(client.metadata if client.calls > before else {}),
                 "usage": client.usage if client.calls > before else None,
             })
             report = {
