@@ -1,0 +1,161 @@
+{
+  "version": "v3",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "reasoning_effort": "none",
+  "started_at": "2026-12-19T18:28:57.911928+00:00",
+  "calls": 6,
+  "attempts": [
+    {
+      "file": "demo_meeting.txt",
+      "success": true,
+      "seconds": 3.541,
+      "calls": 1,
+      "generation_id": "gen-1797704938-iQCrsu1IgVWGxswxSvLN",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 161,
+        "prompt_tokens": 314,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "demo_support.txt",
+      "success": true,
+      "seconds": 2.095,
+      "calls": 1,
+      "generation_id": "gen-1797704941-zwgy6dHWDe6xPX2XiY9d",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 171,
+        "prompt_tokens": 308,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "demo_unclear_request.txt",
+      "success": true,
+      "seconds": 1.546,
+      "calls": 1,
+      "generation_id": "gen-1797704943-QYBIe0lv7MZ1dFUsH0xX",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 150,
+        "prompt_tokens": 309,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_meeting.txt",
+      "success": true,
+      "seconds": 2.055,
+      "calls": 1,
+      "generation_id": "gen-1797704945-ogshRzNwXyxf3vJMhQ6P",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 179,
+        "prompt_tokens": 435,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_support.txt",
+      "success": true,
+      "seconds": 2.32,
+      "calls": 1,
+      "generation_id": "gen-1797704947-1OV0I1yt9wXxtFX0HZ2C",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 216,
+        "prompt_tokens": 437,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "my_unclear.txt",
+      "success": true,
+      "seconds": 2.569,
+      "calls": 1,
+      "generation_id": "gen-1797704949-ju6cSRHKrjUMLqim3IRn",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 190,
+        "prompt_tokens": 377,
+        "reasoning_tokens": 0
+      }
+    }
+  ],
+  "results": [
+    {
+      "file": "demo_meeting.txt",
+      "summary": "Команда договорилась выпустить тестовую версию формы заявки 18 декабря, с проверкой Иры к 16 декабря и сбором отзывов Павлом после релиза.",
+      "key_points": [
+        "Тестовая версия формы заявки выпускается 18 декабря.",
+        "Ира проверит поля и тексты ошибок к 16 декабря.",
+        "Павел соберёт отзывы пяти коллег после релиза."
+      ],
+      "helpful_response": "Напоминаю: выпустим тестовую версию формы заявки 18 декабря. Ира проверяет поля и тексты ошибок до 16 декабря. Павел собирает отзывы пяти коллег после релиза."
+    },
+    {
+      "file": "demo_support.txt",
+      "summary": "После обновления приложения скачивание выписки останавливается на 70% с ошибкой «Нет соединения». Другое приложения и интернет работают.",
+      "key_points": [
+        "Ошибка появляется после обновления приложения",
+        "Скачивание прерывается на 70% с текстом «Нет соединения»",
+        "Wi-Fi и мобильная сеть работают в других приложениях"
+      ],
+      "helpful_response": "Попробуйте очистить кэш приложения, перезагрузить устройство и проверить, есть ли обновление приложения в магазине. Если не поможет — удалите и установите приложение заново, затем попробуйте скачать выписку ещё раз."
+    },
+    {
+      "file": "demo_unclear_request.txt",
+      "summary": "Нужна памятка для новичков со ссылкой на расписание, местом для заданий и контактом для вопросов (ответственный пока не определён).",
+      "key_points": [
+        "Новички теряют ссылку на расписание.",
+        "Сотрудники не знают, где брать задания.",
+        "Контакт для вопросов пока не определён."
+      ],
+      "helpful_response": "Вот черновик:\n1. Расписание: [ссылка]\n2. Задания: [раздел/папка]\n3. Вопросы: [контакт, уточняется]"
+    },
+    {
+      "file": "my_meeting.txt",
+      "summary": "Планирование запуска модуля отчётности: разработка на 70%, интеграционные тесты остаются, риск задержки подрядчика по API. Следующая встреча 19 марта.",
+      "key_points": [
+        "Разработка модуля готова на 70%, нужны интеграционные тесты.",
+        "Предварительный запуск 25 марта, финальный — 1 апреля.",
+        "Иванов А.С. свяжется с подрядчиком до 14 марта по API-доступу."
+      ],
+      "helpful_response": "Статус открыт, контроль за Ивановым А.С. Петровой Е.В. тестовый план к 17 марта. Встреча 19 марта в 11:00."
+    },
+    {
+      "file": "my_support.txt",
+      "summary": "Пользователь не получил письмо с подтверждением регистрации от 10 марта (логин user_2025, email ivan.petrov@example.com). Просит проверить отправку и при необходимости повторно отправить ссылку.",
+      "key_points": [
+        "Регистрация 10 марта, логин user_2025, email ivan.petrov@example.com",
+        "Письмо отсутствует во входящих, «Спаме» и «Промоакциях»",
+        "Требуется подтверждение факта отправки или повторная отправка ссылки"
+      ],
+      "helpful_response": "Добрый день, Иван. Сообщите, пожалуйста, было ли письмо отправлено на ivan.petrov@example.com и в какое время. Если отправки не было, просим повторно выслать ссылку подтверждения. Готов предоставить скриншоты по запросу."
+    },
+    {
+      "file": "my_unclear.txt",
+      "summary": "Пользователь столкнулся с intermittent issue на веб-сайте после обновления; перезагрузка и смена браузера не помогли, дедлайн через два дня.",
+      "key_points": [
+        "Проблема появилась сегодня, вчера всё работало корректно.",
+        "Кнопка нажимается, но дальнейшее действие отсутствует или некорректно.",
+        "Перезагрузка и тестирование в другом браузере не решили проблему."
+      ],
+      "helpful_response": "Попробуйте очистить кэш и cookies браузера, а затем войти в систему заново. Если проблема сохранится, зафиксируйте точные шаги воспроизведения и скриншоты, чтобы специалисты могли оперативно диагностировать причину до вашего дедлайна."
+    }
+  ]
+}
