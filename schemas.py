@@ -14,7 +14,7 @@ Category = Literal[
     "general_question",
     "other",
 ]
-Sentiment = Literal["positive", "neutral", "negative", "mixed"]
+Sentiment = Literal["positive", "neutral", "negative"]
 
 
 class TextResult(BaseModel):
