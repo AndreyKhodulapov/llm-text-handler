@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyPoints = Annotated[list[NonEmptyText], Field(min_length=3, max_length=3)]
@@ -29,7 +29,7 @@ class StructuredTextResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     summary: NonEmptyText
-    category: Category
-    sentiment: Sentiment
+    category: Category | None = None
+    sentiment: Sentiment | None = None
     key_points: KeyPoints
-    final_answer: NonEmptyText
+    final_answer: NonEmptyText = Field(validation_alias=AliasChoices("final_answer", "helpful_response"))

@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from llm_client import LLMClient
 from prompts import PROMPTS, Prompt
-from schemas import TextResult
+from schemas import StructuredTextResult
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +33,14 @@ def _format_validation_error(exc: ValidationError) -> str:
     return ". ".join(messages)
 
 
-def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> TextResult:
+def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> StructuredTextResult:
     text = text.strip()
     if not text:
         raise ValueError("Входной текст пуст.")
 
     response = client.complete(prompt.system_prompt, prompt.render(text))
     try:
-        return TextResult.model_validate_json(response)
+        return StructuredTextResult.model_validate_json(response)
     except ValidationError as exc:
         logger.debug("Ответ LLM: %r", response)
         raise ValueError(_format_validation_error(exc)) from exc
