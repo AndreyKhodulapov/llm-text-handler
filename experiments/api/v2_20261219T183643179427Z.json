@@ -1,0 +1,111 @@
+{
+  "version": "v2",
+  "model": "nvidia/nemotron-3.5-super-vl:free",
+  "reasoning_effort": "none",
+  "started_at": "2026-12-19T18:36:43.179427+00:00",
+  "calls": 4,
+  "attempts": [
+    {
+      "file": "conflicting_dates.txt",
+      "success": true,
+      "seconds": 4.691,
+      "calls": 1,
+      "generation_id": "gen-1797705405-m6TdN9v8xtAwg5GiZmj9",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 182,
+        "prompt_tokens": 357,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "english_request.txt",
+      "success": true,
+      "seconds": 7.507,
+      "calls": 1,
+      "generation_id": "gen-1797705408-S8YIsZ398ou1IIu5os0i",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 133,
+        "prompt_tokens": 346,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "mixed_language.txt",
+      "success": true,
+      "seconds": 2.89,
+      "calls": 1,
+      "generation_id": "gen-1797705415-L9boqGaosw7hUw9tXU0A",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 217,
+        "prompt_tokens": 356,
+        "reasoning_tokens": 0
+      }
+    },
+    {
+      "file": "one_fact.txt",
+      "success": true,
+      "seconds": 1.277,
+      "calls": 1,
+      "generation_id": "gen-1797705418-QxRc8lqFjR1LKS4gGhoo",
+      "actual_model": "nvidia/nemotron-3.5-super-vl:free",
+      "provider": "Nvidia",
+      "finish_reason": "stop",
+      "usage": {
+        "completion_tokens": 85,
+        "prompt_tokens": 296,
+        "reasoning_tokens": 0
+      }
+    }
+  ],
+  "results": [
+    {
+      "file": "conflicting_dates.txt",
+      "summary": "Есть расхождение сроков согласования сметы: в протоколе встречи — до 14 мая, в карточке задачи — 16 мая. Пользователю нужно уточнить актуальный срок у руководителя проекта.",
+      "key_points": [
+        "В протоколе встречи срок согласования сметы — до 14 мая.",
+        "В карточке задачи указан срок — 16 мая.",
+        "Неизвестно, какой документ обновлялся последним."
+      ],
+      "helpful_response": "Добрый день! Пожалуйста, уточните, какой срок согласования сметы является актуальным: в протоколе встречи указано до 14 мая, а в карточке задачи — 16 мая. Заранее спасибо."
+    },
+    {
+      "file": "english_request.txt",
+      "summary": "Submitted a visitor pass request for 9 June; portal status is blank; needs confirmation, pickup location if approved, or reviewer contact before 5 June if not.",
+      "key_points": [
+        "Request for a visitor pass dated 9 June.",
+        "Portal status currently blank.",
+        "Pickup location requested if approved; reviewer, reviewer contact needed before 5 June."
+      ],
+      "helpful_response": "I cannot confirm approval status or provide a pickup location because I do not have access to your portal or visitor pass system. Please contact your site security or administrative office to check your request and ask who can process it before 5 June."
+    },
+    {
+      "file": "mixed_language.txt",
+      "summary": "После развертывания на staging два из пяти smoke тестов упали с ошибкой «Gateway Timeout». Повторный запуск дал тот же результат. Пользователь подозревает настройки proxy, но подтверждения нет. Нужно написать апдейт команды по-русски.",
+      "key_points": [
+        "На staging после deploy упали 2 из 5 smoke tests с ошибкой «Gateway Timeout».",
+        "Повторный запуск тестов привел к тому же результату.",
+        "Предполагается проблема с настройками proxy, но подтверждения нет."
+      ],
+      "helpful_response": "Вот краткий апдейт для команды по-русски:\n\nКоманда, после deploy на staging два из пяти smoke tests упали с ошибкой «Gateway Timeout». Повторный запуск дал тот же результат. Возможно, дело в настройках proxy, но подтверждения нет. Прошу проверить конфигурацию proxy и отчитаться о причинах."
+    },
+    {
+      "file": "one_fact.txt",
+      "summary": "Библиотека закрыта 22 декабря.",
+      "key_points": [
+        "Библиотека закрыта.",
+        "Дата закрытия — 22 декабря.",
+        "Возможный визит в этот день невозможен."
+      ],
+      "helpful_response": "Запланируйте посещение библиотеки в другой день, так как 22 декабря она не работает."
+    }
+  ]
+}
