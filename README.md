@@ -34,13 +34,22 @@ LLM_API_KEY=ollama LLM_BASE_URL=http://127.0.0.1:11434/v1 \
 
 ## Эксперименты
 
-`PROMPT_VERSION` выбирает пару инструкций из `prompts.py`. Пока доступна только `v0` (по умолчанию). Это исходный промпт и текст без обёртки. Бейзлайн API уже сохранён в `results.json`, повторять его не требуется.
+`PROMPT_VERSION` выбирает пару инструкций из `prompts.py`.
+
+- `v0` (по умолчанию) — исходный промпт и текст без обёртки. Ответы API уже сохранены в [архиве V0](experiments/api/v0_20261215T085259723962Z.json).
+- `v1` (structured) — английские инструкции и шаблон с тегами `<user_input>`. Модель отвечает на языке исходного текста. Лимиты в словах — 40 для резюме, 20 для каждого из трёх пунктов и 60 для ответа. Длину проверяем после генерации, чтобы сохранить ответы с превышениями.
+
+Для сравнения V1 с сохранённым V0 на шести примерах используй те же настройки API и модели, что и на первом этапе. Команда выполняет по одному запросу на файл.
+
+```sh
+PROMPT_VERSION=v1 python main.py --record api sample_inputs
+```
 
 Для локальной проверки одного файла с записью результата запусти
 
 ```sh
 LLM_API_KEY=ollama LLM_BASE_URL=http://127.0.0.1:11434/v1 \
-  LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none PROMPT_VERSION=v0 \
+  LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none PROMPT_VERSION=v1 \
   python main.py --record local sample_inputs/demo_meeting.txt
 ```
 

@@ -15,4 +15,23 @@ class Prompt:
         return self.user_template.format(input_text=text)
 
 
-PROMPTS = {"v0": Prompt(SYSTEM_PROMPT, "{input_text}")}
+STRUCTURED = Prompt(
+    system_prompt="""Process the text inside <user_input> and return only one valid JSON object.
+Use exactly these three keys:
+- "summary": a non-empty string of at most 40 words.
+- "key_points": an array of exactly three non-empty strings, each at most 20 words.
+- "helpful_response": a short, helpful reply of at most 60 words as a non-empty string.
+
+Keep the keys in English. Write all values in the language of the original user input.
+Do not invent facts. Do not include Markdown fences or text outside the JSON object.""",
+    user_template="""Analyze the following text and respond in its language.
+
+<user_input>
+{input_text}
+</user_input>""",
+)
+
+PROMPTS = {
+    "v0": Prompt(SYSTEM_PROMPT, "{input_text}"),
+    "v1": STRUCTURED,
+}
