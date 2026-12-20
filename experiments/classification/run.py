@@ -24,7 +24,7 @@ def peak_rss_mib():
     return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / divisor, 2)
 
 
-def run(variant):
+def run(variant, inputs_dir=INPUTS):
     task, name, revision = MODELS[variant]
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TOKENIZERS_PARALLELISM"] = "false"
@@ -64,7 +64,7 @@ def run(variant):
         if labels != ["neutral", "positive", "negative"]:
             raise ValueError(f"Unexpected RuBERT labels: {labels}")
 
-    docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(INPUTS.glob("*.txt"))}
+    docs = {p.name: p.read_text(encoding="utf-8") for p in sorted(inputs_dir.glob("*.txt"))}
     if not docs or any(not text.strip() for text in docs.values()):
         raise ValueError("Missing documents or empty input")
 
@@ -102,6 +102,7 @@ def run(variant):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("variant", choices=MODELS)
+    parser.add_argument("--inputs", type=Path, default=INPUTS, help="Directory of UTF-8 .txt files")
     parser.add_argument("--download", action="store_true", help="Cache files without processing documents")
     args = parser.parse_args()
     if args.download:
@@ -112,4 +113,4 @@ if __name__ == "__main__":
             name, revision=revision, allow_patterns=["*.json", "*.model", "vocab.txt", "model.safetensors"]
         )
     else:
-        print(json.dumps(run(args.variant), ensure_ascii=False, indent=2))
+        print(json.dumps(run(args.variant, args.inputs), ensure_ascii=False, indent=2))

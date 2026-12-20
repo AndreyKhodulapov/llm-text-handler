@@ -42,8 +42,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("category", type=Path)
     parser.add_argument("sentiment", type=Path)
+    parser.add_argument("--expected", type=Path, default=HERE / "expected.json")
     args = parser.parse_args()
-    expected = json.loads((HERE / "expected.json").read_text(encoding="utf-8"))
+    expected = json.loads(args.expected.read_text(encoding="utf-8"))
     # Keep the row and column order of the original E2 matrices.
     reference = json.loads((HERE / "e2.json").read_text(encoding="utf-8"))
     category = evaluate("category", args.category, expected, list(reference["category_hypotheses"]))

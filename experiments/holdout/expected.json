@@ -1,0 +1,9 @@
+{
+  "audio_guide.txt":  {"category": "feedback",         "sentiment": "positive"},
+  "catalog.txt":      {"category": "meeting",          "sentiment": "neutral"},
+  "hall.txt":         {"category": "other",            "sentiment": "neutral"},
+  "installation.txt": {"category": "complaint",        "sentiment": "negative"},
+  "recording.txt":    {"category": "support",          "sentiment": "negative"},
+  "sky.txt":          {"category": "general_question", "sentiment": "neutral"},
+  "studio.txt":       {"category": "sales",            "sentiment": "positive"}
+}
