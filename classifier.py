@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Self
+from typing import TYPE_CHECKING, Self, TypeVar
 
-from schemas import Category, ClassificationResult, Sentiment
+from schemas import Category, ClassificationResult, Intent, Sentiment
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
+Label = TypeVar("Label", bound=str)
 
 CATEGORY_MODEL = "MoritzLaurer/bge-m3-zeroshot-v2.0"
 CATEGORY_REVISION = "9abf1c8aaeb82a2447809c20753ed0b106b76652"
@@ -23,6 +24,16 @@ CATEGORY_HYPOTHESES: dict[Category, str] = {
     "sales": "The author is considering a purchase and asks about products, pricing plans or terms of sale.",
     "general_question": "The author asks for an explanation of a general topic or advice on a personal matter.",
     "other": "This is an announcement or a writing task unrelated to the other topics.",
+}
+
+# Selected on the 20 I1 examples. Only valid for this set of five hypotheses.
+INTENT_THRESHOLD = 0.35
+INTENT_HYPOTHESES: dict[Intent, str] = {
+    "search_info": "The author wants information, an explanation, advice or a recommendation.",
+    "check_status": "The author wants to check the current status of a specific request, transaction or event.",
+    "diagnose_issue": "The author needs help identifying the cause of a malfunction or resolving a technical issue.",
+    "perform_action": "The author asks someone to carry out an operation or change the state of a service or account.",
+    "generate_text": "The author asks for a written message, draft, report or another piece of text.",
 }
 
 
@@ -67,35 +78,38 @@ class DocumentClassifier:
         return cls(category=category, sentiment=sentiment, entailment_id=entailment_id, sentiment_labels=labels)
 
     def classify(self, text: str) -> ClassificationResult:
-        """Score category and sentiment independently from the original text."""
+        """Score category, intent and sentiment independently from the original text."""
         if not text.strip():
             raise ValueError("Входной текст пуст.")
 
         import torch
 
         with torch.inference_mode():
-            category_scores = self._classify_category(text)
+            category_scores = self._classify_zero_shot(text, CATEGORY_HYPOTHESES)
+            intent_scores = self._classify_zero_shot(text, INTENT_HYPOTHESES)
             sentiment_scores = self._classify_sentiment(text)
 
+        intent = max(intent_scores, key=intent_scores.__getitem__)
         return ClassificationResult(
             category=max(category_scores, key=category_scores.__getitem__),
             sentiment=max(sentiment_scores, key=sentiment_scores.__getitem__),
+            intent=intent if intent_scores[intent] >= INTENT_THRESHOLD else None,
             category_scores=category_scores,
             sentiment_scores=sentiment_scores,
+            intent_scores=intent_scores,
         )
 
-    def _classify_category(self, text: str) -> dict[Category, float]:
-        hypotheses = list(CATEGORY_HYPOTHESES.values())
+    def _classify_zero_shot(self, text: str, hypotheses: dict[Label, str]) -> dict[Label, float]:
         inputs = self.category.tokenizer(
             [text] * len(hypotheses),
-            text_pair=hypotheses,
+            text_pair=list(hypotheses.values()),
             padding=True,
             truncation="only_first",
             max_length=self.category.max_length,
             return_tensors="pt",
         )
         logits = self.category.model(**inputs).logits[:, self.entailment_id]
-        return dict(zip(CATEGORY_HYPOTHESES, logits.softmax(dim=0).tolist(), strict=True))
+        return dict(zip(hypotheses, logits.softmax(dim=0).tolist(), strict=True))
 
     def _classify_sentiment(self, text: str) -> dict[Sentiment, float]:
         inputs = self.sentiment.tokenizer(

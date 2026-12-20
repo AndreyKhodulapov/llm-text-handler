@@ -1,4 +1,4 @@
-"""Run one of E5–E8 on CPU and print the predictions as JSON."""
+"""Run E5–E8 or I1 on CPU and print the predictions as JSON."""
 
 import argparse
 import json
@@ -17,6 +17,7 @@ MODELS = {
     "e7": ("category", "MoritzLaurer/bge-m3-zeroshot-v2.0", "9abf1c8aaeb82a2447809c20753ed0b106b76652"),
     "e8": ("sentiment", "seara/rubert-tiny2-russian-sentiment", "ad9be38671d4444945734cce7cdaadacc5002cc4"),
 }
+MODELS["i1"] = ("intent", *MODELS["e7"][1:])
 
 
 def peak_rss_mib():
@@ -54,9 +55,12 @@ def run(variant, inputs_dir=INPUTS):
         "max_length": limit,
         "results": {},
     }
-    if task == "category":
-        hypotheses = json.loads((HERE / "e2.json").read_text(encoding="utf-8"))["category_hypotheses"]
-        report["category_hypotheses"] = hypotheses
+    zero_shot = task in {"category", "intent"}
+    if zero_shot:
+        reference = HERE / ("i1.json" if task == "intent" else "e2.json")
+        key = f"{task}_hypotheses"
+        hypotheses = json.loads(reference.read_text(encoding="utf-8"))[key]
+        report[key] = hypotheses
         labels = list(hypotheses)
         entailment = model.config.label2id["entailment"]
     else:
@@ -69,22 +73,22 @@ def run(variant, inputs_dir=INPUTS):
         raise ValueError("Missing documents or empty input")
 
     def tokenize(text, **kwargs):
-        if task == "category":
+        if zero_shot:
             return tokenizer([text] * len(labels), text_pair=list(hypotheses.values()), **kwargs)
         return tokenizer(text, **kwargs)
 
     for filename, text in docs.items():
         started = perf_counter()
         inputs = tokenize(
-            text, padding=task == "category", truncation="only_first", max_length=limit, return_tensors="pt"
+            text, padding=zero_shot, truncation="only_first", max_length=limit, return_tensors="pt"
         )
         with torch.inference_mode():
             logits = model(**inputs).logits
-            values = logits[:, entailment] if task == "category" else logits[0]
+            values = logits[:, entailment] if zero_shot else logits[0]
             scores = dict(zip(labels, values.softmax(dim=0).tolist(), strict=True))
         prediction = max(scores, key=scores.get)
         report["results"][filename] = {
-            task: prediction,
+            task: None if prediction == "no_request" else prediction,
             f"{task}_scores": scores,
             "seconds": round(perf_counter() - started, 6),
         }
@@ -93,7 +97,7 @@ def run(variant, inputs_dir=INPUTS):
     report["truncated_documents"] = 0
     for filename, text in docs.items():
         lengths = tokenize(text, truncation=False, return_length=True)["length"]
-        key = "max_pair_tokens" if task == "category" else "tokens"
+        key = "max_pair_tokens" if zero_shot else "tokens"
         report["results"][filename][key] = max(lengths)
         report["truncated_documents"] += max(lengths) > limit
     return report

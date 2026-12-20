@@ -1,0 +1,216 @@
+{
+  "variant": "i1_threshold",
+  "task": "intent",
+  "model": "MoritzLaurer/bge-m3-zeroshot-v2.0",
+  "revision": "9abf1c8aaeb82a2447809c20753ed0b106b76652",
+  "threshold": 0.35,
+  "intent_hypotheses": {
+    "search_info": "The author wants information, an explanation, advice or a recommendation.",
+    "check_status": "The author wants to check the current status of a specific request, transaction or event.",
+    "diagnose_issue": "The author needs help identifying the cause of a malfunction or resolving a technical issue.",
+    "perform_action": "The author asks someone to carry out an operation or change the state of a service or account.",
+    "generate_text": "The author asks for a written message, draft, report or another piece of text."
+  },
+  "results": {
+    "complaint_emotional.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.10480155050754547,
+        "check_status": 0.1329566389322281,
+        "diagnose_issue": 0.5050382614135742,
+        "perform_action": 0.050905805081129074,
+        "generate_text": 0.20629769563674927
+      }
+    },
+    "complaint_refund.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.09509105235338211,
+        "check_status": 0.16624872386455536,
+        "diagnose_issue": 0.269550085067749,
+        "perform_action": 0.07569586485624313,
+        "generate_text": 0.3934142291545868
+      }
+    },
+    "conflicting_dates.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.10985233634710312,
+        "check_status": 0.31660541892051697,
+        "diagnose_issue": 0.031735487282276154,
+        "perform_action": 0.04673509672284126,
+        "generate_text": 0.4950716495513916
+      }
+    },
+    "demo_meeting.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.06364959478378296,
+        "check_status": 0.1771017163991928,
+        "diagnose_issue": 0.23072431981563568,
+        "perform_action": 0.16431458294391632,
+        "generate_text": 0.36420971155166626
+      }
+    },
+    "demo_support.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.3266235888004303,
+        "check_status": 0.16721211373806,
+        "diagnose_issue": 0.4211723208427429,
+        "perform_action": 0.0388987734913826,
+        "generate_text": 0.04609323665499687
+      }
+    },
+    "demo_unclear_request.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.19310307502746582,
+        "check_status": 0.05090939998626709,
+        "diagnose_issue": 0.04110635444521904,
+        "perform_action": 0.038540635257959366,
+        "generate_text": 0.6763405799865723
+      }
+    },
+    "english_request.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.3416387140750885,
+        "check_status": 0.524886429309845,
+        "diagnose_issue": 0.05545561760663986,
+        "perform_action": 0.050428081303834915,
+        "generate_text": 0.027591155841946602
+      }
+    },
+    "feedback_mixed.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.23745130002498627,
+        "check_status": 0.44546744227409363,
+        "diagnose_issue": 0.046918485313653946,
+        "perform_action": 0.09122783690690994,
+        "generate_text": 0.1789349764585495
+      }
+    },
+    "feedback_positive.txt": {
+      "intent": null,
+      "intent_scores": {
+        "search_info": 0.16196449100971222,
+        "check_status": 0.2764357328414917,
+        "diagnose_issue": 0.12568123638629913,
+        "perform_action": 0.27840927243232727,
+        "generate_text": 0.15750929713249207
+      }
+    },
+    "feedback_suggestion.txt": {
+      "intent": null,
+      "intent_scores": {
+        "search_info": 0.10028451681137085,
+        "check_status": 0.33095142245292664,
+        "diagnose_issue": 0.14053504168987274,
+        "perform_action": 0.28819823265075684,
+        "generate_text": 0.14003081619739532
+      }
+    },
+    "general_education.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.9590011239051819,
+        "check_status": 0.00441543897613883,
+        "diagnose_issue": 0.01218696590512991,
+        "perform_action": 0.005708460696041584,
+        "generate_text": 0.018688073381781578
+      }
+    },
+    "general_personal.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.8762681484222412,
+        "check_status": 0.01771475188434124,
+        "diagnose_issue": 0.02746124006807804,
+        "perform_action": 0.03751220926642418,
+        "generate_text": 0.0410437136888504
+      }
+    },
+    "mixed_language.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.061728257685899734,
+        "check_status": 0.07374594360589981,
+        "diagnose_issue": 0.4335781931877136,
+        "perform_action": 0.07012021541595459,
+        "generate_text": 0.3608274757862091
+      }
+    },
+    "multiple_intents.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.2225904017686844,
+        "check_status": 0.014739722944796085,
+        "diagnose_issue": 0.08369584381580353,
+        "perform_action": 0.03056582622230053,
+        "generate_text": 0.6484082341194153
+      }
+    },
+    "my_meeting.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.09656866639852524,
+        "check_status": 0.4114741086959839,
+        "diagnose_issue": 0.0880514532327652,
+        "perform_action": 0.133149653673172,
+        "generate_text": 0.27075618505477905
+      }
+    },
+    "my_support.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.493127703666687,
+        "check_status": 0.10480739176273346,
+        "diagnose_issue": 0.2299320548772812,
+        "perform_action": 0.09336117655038834,
+        "generate_text": 0.07877173274755478
+      }
+    },
+    "my_unclear.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.25438767671585083,
+        "check_status": 0.04225431755185127,
+        "diagnose_issue": 0.6280768513679504,
+        "perform_action": 0.031658098101615906,
+        "generate_text": 0.04362306371331215
+      }
+    },
+    "one_fact.txt": {
+      "intent": null,
+      "intent_scores": {
+        "search_info": 0.22019897401332855,
+        "check_status": 0.19926120340824127,
+        "diagnose_issue": 0.2015998512506485,
+        "perform_action": 0.11681728065013885,
+        "generate_text": 0.2621227204799652
+      }
+    },
+    "sales_business.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.5996772646903992,
+        "check_status": 0.023105526342988014,
+        "diagnose_issue": 0.0440385527908802,
+        "perform_action": 0.05484643951058388,
+        "generate_text": 0.27833208441734314
+      }
+    },
+    "sales_selection.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.9347729086875916,
+        "check_status": 0.01205152552574873,
+        "diagnose_issue": 0.00985114648938179,
+        "perform_action": 0.019378626719117165,
+        "generate_text": 0.023945754393935204
+      }
+    }
+  }
+}

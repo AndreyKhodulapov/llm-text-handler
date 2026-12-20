@@ -15,6 +15,7 @@ Category = Literal[
     "other",
 ]
 Sentiment = Literal["positive", "neutral", "negative"]
+Intent = Literal["search_info", "check_status", "diagnose_issue", "perform_action", "generate_text"]
 
 
 class BaseSchema(BaseModel):
@@ -24,8 +25,10 @@ class BaseSchema(BaseModel):
 class ClassificationResult(BaseSchema):
     category: Category
     sentiment: Sentiment
+    intent: Intent | None
     category_scores: dict[Category, float]
     sentiment_scores: dict[Sentiment, float]
+    intent_scores: dict[Intent, float]
 
 
 class PreparedPrompt(BaseSchema):

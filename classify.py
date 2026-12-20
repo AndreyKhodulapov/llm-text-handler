@@ -10,6 +10,7 @@ from classification_pipeline import prepare_prompt
 from classifier import (
     CATEGORY_MODEL,
     CATEGORY_REVISION,
+    INTENT_THRESHOLD,
     SENTIMENT_MODEL,
     SENTIMENT_REVISION,
     DocumentClassifier,
@@ -55,7 +56,7 @@ def main() -> int:
     paths, record = _parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     started = datetime.now(timezone.utc)
-    logger.info("Загружаем модели категории и тональности")
+    logger.info("Загружаем модели для классификации категории, намерения и тональности")
     start = perf_counter()
     try:
         classifier = DocumentClassifier.load()
@@ -74,6 +75,7 @@ def main() -> int:
             "version": VERSION,
             "models": {
                 "category": {"name": CATEGORY_MODEL, "revision": CATEGORY_REVISION},
+                "intent": {"name": CATEGORY_MODEL, "revision": CATEGORY_REVISION, "threshold": INTENT_THRESHOLD},
                 "sentiment": {"name": SENTIMENT_MODEL, "revision": SENTIMENT_REVISION},
             },
             "started_at": started.isoformat(),

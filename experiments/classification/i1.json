@@ -1,0 +1,289 @@
+{
+  "variant": "i1",
+  "model": "MoritzLaurer/bge-m3-zeroshot-v2.0",
+  "revision": "9abf1c8aaeb82a2447809c20753ed0b106b76652",
+  "task": "intent",
+  "python": "3.12.9",
+  "torch": "2.2.2",
+  "transformers": "4.57.6",
+  "threads": 4,
+  "load_s": 7.763116,
+  "load_peak_rss_mib": 3486.46,
+  "id2label": {
+    "0": "entailment",
+    "1": "not_entailment"
+  },
+  "max_length": 512,
+  "results": {
+    "complaint_emotional.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.1038726344704628,
+        "check_status": 0.13177816569805145,
+        "diagnose_issue": 0.5005618333816528,
+        "perform_action": 0.050454601645469666,
+        "generate_text": 0.20446915924549103,
+        "no_request": 0.00886363722383976
+      },
+      "seconds": 4.364908,
+      "max_pair_tokens": 206
+    },
+    "complaint_refund.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.09331624209880829,
+        "check_status": 0.16314581036567688,
+        "diagnose_issue": 0.2645191550254822,
+        "perform_action": 0.07428305596113205,
+        "generate_text": 0.38607141375541687,
+        "no_request": 0.018664414063096046
+      },
+      "seconds": 4.940801,
+      "max_pair_tokens": 231
+    },
+    "conflicting_dates.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.10327958315610886,
+        "check_status": 0.2976621091365814,
+        "diagnose_issue": 0.02983667142689228,
+        "perform_action": 0.043938808143138885,
+        "generate_text": 0.4654501676559448,
+        "no_request": 0.05983264371752739
+      },
+      "seconds": 1.864161,
+      "max_pair_tokens": 83
+    },
+    "demo_meeting.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.05693924054503441,
+        "check_status": 0.15843050181865692,
+        "diagnose_issue": 0.2063998579978943,
+        "perform_action": 0.14699146151542664,
+        "generate_text": 0.32581233978271484,
+        "no_request": 0.1054266020655632
+      },
+      "seconds": 2.016873,
+      "max_pair_tokens": 87
+    },
+    "demo_support.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.31889790296554565,
+        "check_status": 0.16325700283050537,
+        "diagnose_issue": 0.4112102687358856,
+        "perform_action": 0.03797868266701698,
+        "generate_text": 0.04500298574566841,
+        "no_request": 0.0236531812697649
+      },
+      "seconds": 1.743574,
+      "max_pair_tokens": 80
+    },
+    "demo_unclear_request.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.19042952358722687,
+        "check_status": 0.05020454153418541,
+        "diagnose_issue": 0.04053722321987152,
+        "perform_action": 0.03800703585147858,
+        "generate_text": 0.6669765710830688,
+        "no_request": 0.01384520623832941
+      },
+      "seconds": 1.921108,
+      "max_pair_tokens": 78
+    },
+    "english_request.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.33776652812957764,
+        "check_status": 0.5189372897148132,
+        "diagnose_issue": 0.05482707545161247,
+        "perform_action": 0.0498565211892128,
+        "generate_text": 0.027278441935777664,
+        "no_request": 0.011334204114973545
+      },
+      "seconds": 2.345203,
+      "max_pair_tokens": 85
+    },
+    "feedback_mixed.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.22353528439998627,
+        "check_status": 0.419360488653183,
+        "diagnose_issue": 0.04416879266500473,
+        "perform_action": 0.08588136732578278,
+        "generate_text": 0.16844835877418518,
+        "no_request": 0.058605749160051346
+      },
+      "seconds": 5.728091,
+      "max_pair_tokens": 225
+    },
+    "feedback_positive.txt": {
+      "intent": "perform_action",
+      "intent_scores": {
+        "search_info": 0.13063178956508636,
+        "check_status": 0.22295810282230377,
+        "diagnose_issue": 0.10136771202087402,
+        "perform_action": 0.22454985976219177,
+        "generate_text": 0.12703844904899597,
+        "no_request": 0.1934540718793869
+      },
+      "seconds": 6.085305,
+      "max_pair_tokens": 232
+    },
+    "feedback_suggestion.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.09255918860435486,
+        "check_status": 0.30545687675476074,
+        "diagnose_issue": 0.12970905005931854,
+        "perform_action": 0.26599714159965515,
+        "generate_text": 0.1292436569929123,
+        "no_request": 0.07703407108783722
+      },
+      "seconds": 5.33625,
+      "max_pair_tokens": 224
+    },
+    "general_education.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.9541225433349609,
+        "check_status": 0.004392977338284254,
+        "diagnose_issue": 0.012124968692660332,
+        "perform_action": 0.005679421126842499,
+        "generate_text": 0.01859300397336483,
+        "no_request": 0.005087185185402632
+      },
+      "seconds": 4.793471,
+      "max_pair_tokens": 183
+    },
+    "general_personal.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.8662910461425781,
+        "check_status": 0.017513053491711617,
+        "diagnose_issue": 0.027148570865392685,
+        "perform_action": 0.037085097283124924,
+        "generate_text": 0.04057639464735985,
+        "no_request": 0.011385942809283733
+      },
+      "seconds": 5.760821,
+      "max_pair_tokens": 230
+    },
+    "mixed_language.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.053453121334314346,
+        "check_status": 0.06385974586009979,
+        "diagnose_issue": 0.37545379996299744,
+        "perform_action": 0.06072007492184639,
+        "generate_text": 0.3124558627605438,
+        "no_request": 0.13405749201774597
+      },
+      "seconds": 2.414636,
+      "max_pair_tokens": 94
+    },
+    "multiple_intents.txt": {
+      "intent": "generate_text",
+      "intent_scores": {
+        "search_info": 0.22159124910831451,
+        "check_status": 0.014673559926450253,
+        "diagnose_issue": 0.08332015573978424,
+        "perform_action": 0.030428621917963028,
+        "generate_text": 0.6454976797103882,
+        "no_request": 0.004488847218453884
+      },
+      "seconds": 5.361459,
+      "max_pair_tokens": 210
+    },
+    "my_meeting.txt": {
+      "intent": "check_status",
+      "intent_scores": {
+        "search_info": 0.09148956835269928,
+        "check_status": 0.3898323178291321,
+        "diagnose_issue": 0.08342032134532928,
+        "perform_action": 0.12614655494689941,
+        "generate_text": 0.2565155625343323,
+        "no_request": 0.052595775574445724
+      },
+      "seconds": 4.061489,
+      "max_pair_tokens": 170
+    },
+    "my_support.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.48651668429374695,
+        "check_status": 0.10340231657028198,
+        "diagnose_issue": 0.2268494963645935,
+        "perform_action": 0.0921095460653305,
+        "generate_text": 0.07771570235490799,
+        "no_request": 0.013406301848590374
+      },
+      "seconds": 4.144547,
+      "max_pair_tokens": 166
+    },
+    "my_unclear.txt": {
+      "intent": "diagnose_issue",
+      "intent_scores": {
+        "search_info": 0.2528895139694214,
+        "check_status": 0.04200546815991402,
+        "diagnose_issue": 0.6243779063224792,
+        "perform_action": 0.031471654772758484,
+        "generate_text": 0.04336615279316902,
+        "no_request": 0.005889224819839001
+      },
+      "seconds": 3.53868,
+      "max_pair_tokens": 151
+    },
+    "one_fact.txt": {
+      "intent": null,
+      "intent_scores": {
+        "search_info": 0.17138585448265076,
+        "check_status": 0.15508951246738434,
+        "diagnose_issue": 0.1569097936153412,
+        "perform_action": 0.0909215435385704,
+        "generate_text": 0.2040160447359085,
+        "no_request": 0.2216772586107254
+      },
+      "seconds": 0.735276,
+      "max_pair_tokens": 31
+    },
+    "sales_business.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.5876366496086121,
+        "check_status": 0.022641602903604507,
+        "diagnose_issue": 0.04315432533621788,
+        "perform_action": 0.05374520644545555,
+        "generate_text": 0.2727435827255249,
+        "no_request": 0.020078664645552635
+      },
+      "seconds": 5.274257,
+      "max_pair_tokens": 204
+    },
+    "sales_selection.txt": {
+      "intent": "search_info",
+      "intent_scores": {
+        "search_info": 0.9264487624168396,
+        "check_status": 0.011944206431508064,
+        "diagnose_issue": 0.009763417765498161,
+        "perform_action": 0.019206060096621513,
+        "generate_text": 0.023732516914606094,
+        "no_request": 0.008905033580958843
+      },
+      "seconds": 5.163873,
+      "max_pair_tokens": 212
+    }
+  },
+  "intent_hypotheses": {
+    "search_info": "The author wants information, an explanation, advice or a recommendation.",
+    "check_status": "The author wants to check the current status of a specific request, transaction or event.",
+    "diagnose_issue": "The author needs help identifying the cause of a malfunction or resolving a technical issue.",
+    "perform_action": "The author asks someone to carry out an operation or change the state of a service or account.",
+    "generate_text": "The author asks for a written message, draft, report or another piece of text.",
+    "no_request": "The author shares information, observations or feedback without requesting assistance."
+  },
+  "peak_rss_mib": 3486.46,
+  "truncated_documents": 0
+}
