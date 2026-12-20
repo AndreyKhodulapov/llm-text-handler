@@ -73,16 +73,20 @@ def generate(system, prepared):
     record = {"seconds": round(elapsed, 3), "response": response}
     if response.get("done_reason") != "stop":
         return {**record, "error": "Incomplete generation"}
+    return {**record, **validate_answer(response["message"]["content"], prepared.classification)}
+
+
+def validate_answer(content: str, classification: ClassificationResult) -> dict:
     try:
-        text = TextResult.model_validate_json(response["message"]["content"])
+        text = TextResult.model_validate_json(content)
         result = StructuredTextResult(
             summary=text.summary, key_points=text.key_points, final_answer=text.helpful_response,
-            category=prepared.classification.category, sentiment=prepared.classification.sentiment,
+            category=classification.category, sentiment=classification.sentiment,
         )
     except ValidationError as exc:
-        return {**record, "error": exc.errors(include_input=False, include_url=False)}
+        return {"error": exc.errors(include_input=False, include_url=False)}
     sizes = [len(s.split()) for s in (text.summary, *text.key_points, text.helpful_response)]
-    return {**record, "result": result.model_dump(), "words": sizes,
+    return {"result": result.model_dump(), "words": sizes,
             "within_limits": all(n <= limit for n, limit in zip(sizes, (40, 20, 20, 20, 60)))}
 
 
