@@ -17,26 +17,30 @@ Category = Literal[
 Sentiment = Literal["positive", "neutral", "negative"]
 
 
-class ClassificationResult(BaseModel):
+class BaseSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+
+class ClassificationResult(BaseSchema):
     category: Category
     sentiment: Sentiment
     category_scores: dict[Category, float]
     sentiment_scores: dict[Sentiment, float]
 
 
-class TextResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class PreparedPrompt(BaseSchema):
+    classification: ClassificationResult
+    system_prompt: NonEmptyText
+    user_prompt: NonEmptyText
 
+
+class TextResult(BaseSchema):
     summary: NonEmptyText
     key_points: KeyPoints
     helpful_response: NonEmptyText
 
 
-class StructuredTextResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class StructuredTextResult(BaseSchema):
     summary: NonEmptyText
     category: Category | None = None
     sentiment: Sentiment | None = None
