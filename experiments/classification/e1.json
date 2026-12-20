@@ -1,0 +1,428 @@
+{
+  "variant": "e1",
+  "model": "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli",
+  "revision": "0a71e92a985b6e1ad1828cf67ce9c459639c1dca",
+  "python": "3.12.9",
+  "torch": "2.2.2",
+  "transformers": "4.57.6",
+  "threads": 4,
+  "load_s": 5.759927,
+  "load_peak_rss_mib": 748.84,
+  "category_hypotheses": {
+    "meeting": "This text is about a meeting.",
+    "support": "This text is a support request.",
+    "feedback": "This text is feedback.",
+    "complaint": "This text is a complaint.",
+    "sales": "This text is a sales inquiry.",
+    "general_question": "This text is a general question.",
+    "other": "This text is about another topic."
+  },
+  "sentiment_hypotheses": {
+    "positive": "The author's sentiment is positive.",
+    "neutral": "The author's sentiment is neutral.",
+    "negative": "The author's sentiment is negative."
+  },
+  "results": {
+    "complaint_emotional.txt": {
+      "category": "support",
+      "sentiment": "positive",
+      "category_scores": {
+        "meeting": 0.19854652881622314,
+        "support": 0.30592426657676697,
+        "feedback": 0.11579211056232452,
+        "complaint": 0.23122835159301758,
+        "sales": 0.047788623720407486,
+        "general_question": 0.030415821820497513,
+        "other": 0.07030431181192398
+      },
+      "sentiment_scores": {
+        "positive": 0.4080128073692322,
+        "neutral": 0.18720465898513794,
+        "negative": 0.4047825336456299
+      },
+      "seconds": 0.508371,
+      "max_pair_tokens": 195
+    },
+    "complaint_refund.txt": {
+      "category": "support",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.17330218851566315,
+        "support": 0.20616011321544647,
+        "feedback": 0.07536651939153671,
+        "complaint": 0.13841918110847473,
+        "sales": 0.16370512545108795,
+        "general_question": 0.08333192765712738,
+        "other": 0.15971504151821136
+      },
+      "sentiment_scores": {
+        "positive": 0.3102804720401764,
+        "neutral": 0.1497371941804886,
+        "negative": 0.5399823784828186
+      },
+      "seconds": 0.376035,
+      "max_pair_tokens": 220
+    },
+    "conflicting_dates.txt": {
+      "category": "meeting",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.7168840765953064,
+        "support": 0.10141784697771072,
+        "feedback": 0.07827526330947876,
+        "complaint": 0.028295988216996193,
+        "sales": 0.00717367185279727,
+        "general_question": 0.002577326726168394,
+        "other": 0.06537579745054245
+      },
+      "sentiment_scores": {
+        "positive": 0.4199484586715698,
+        "neutral": 0.09458591043949127,
+        "negative": 0.48546555638313293
+      },
+      "seconds": 0.123919,
+      "max_pair_tokens": 71
+    },
+    "demo_meeting.txt": {
+      "category": "meeting",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.5025590658187866,
+        "support": 0.027638567611575127,
+        "feedback": 0.1515098363161087,
+        "complaint": 0.2571534216403961,
+        "sales": 0.01139907818287611,
+        "general_question": 0.0046426416374742985,
+        "other": 0.04509739577770233
+      },
+      "sentiment_scores": {
+        "positive": 0.2657195031642914,
+        "neutral": 0.0547955222427845,
+        "negative": 0.6794849634170532
+      },
+      "seconds": 0.120925,
+      "max_pair_tokens": 75
+    },
+    "demo_support.txt": {
+      "category": "support",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.12694984674453735,
+        "support": 0.27007731795310974,
+        "feedback": 0.125253826379776,
+        "complaint": 0.17996154725551605,
+        "sales": 0.07439818233251572,
+        "general_question": 0.0219098050147295,
+        "other": 0.2014494389295578
+      },
+      "sentiment_scores": {
+        "positive": 0.10737606883049011,
+        "neutral": 0.06111493706703186,
+        "negative": 0.831508994102478
+      },
+      "seconds": 0.134846,
+      "max_pair_tokens": 68
+    },
+    "demo_unclear_request.txt": {
+      "category": "feedback",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.2788557708263397,
+        "support": 0.19966237246990204,
+        "feedback": 0.31513163447380066,
+        "complaint": 0.08870692551136017,
+        "sales": 0.03478263318538666,
+        "general_question": 0.021041853353381157,
+        "other": 0.06181873008608818
+      },
+      "sentiment_scores": {
+        "positive": 0.35825809836387634,
+        "neutral": 0.09493336826562881,
+        "negative": 0.5468085408210754
+      },
+      "seconds": 0.107002,
+      "max_pair_tokens": 66
+    },
+    "english_request.txt": {
+      "category": "other",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.1648102104663849,
+        "support": 0.11473804712295532,
+        "feedback": 0.1261303722858429,
+        "complaint": 0.1320665180683136,
+        "sales": 0.18839187920093536,
+        "general_question": 0.08137134462594986,
+        "other": 0.19249166548252106
+      },
+      "sentiment_scores": {
+        "positive": 0.07787192612886429,
+        "neutral": 0.4415419399738312,
+        "negative": 0.48058614134788513
+      },
+      "seconds": 0.127218,
+      "max_pair_tokens": 73
+    },
+    "feedback_mixed.txt": {
+      "category": "support",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.209997296333313,
+        "support": 0.21582181751728058,
+        "feedback": 0.09850373864173889,
+        "complaint": 0.1514403074979782,
+        "sales": 0.17820309102535248,
+        "general_question": 0.024363985285162926,
+        "other": 0.12166968733072281
+      },
+      "sentiment_scores": {
+        "positive": 0.3528437912464142,
+        "neutral": 0.20692631602287292,
+        "negative": 0.44022995233535767
+      },
+      "seconds": 0.333383,
+      "max_pair_tokens": 214
+    },
+    "feedback_positive.txt": {
+      "category": "meeting",
+      "sentiment": "positive",
+      "category_scores": {
+        "meeting": 0.20901291072368622,
+        "support": 0.1518731713294983,
+        "feedback": 0.12320537865161896,
+        "complaint": 0.142661914229393,
+        "sales": 0.1378156840801239,
+        "general_question": 0.08335283398628235,
+        "other": 0.15207810699939728
+      },
+      "sentiment_scores": {
+        "positive": 0.4042191505432129,
+        "neutral": 0.2964583933353424,
+        "negative": 0.2993224263191223
+      },
+      "seconds": 0.382231,
+      "max_pair_tokens": 221
+    },
+    "feedback_suggestion.txt": {
+      "category": "other",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.16769948601722717,
+        "support": 0.1242067813873291,
+        "feedback": 0.10989160090684891,
+        "complaint": 0.13850921392440796,
+        "sales": 0.13125291466712952,
+        "general_question": 0.14848989248275757,
+        "other": 0.1799500584602356
+      },
+      "sentiment_scores": {
+        "positive": 0.2580109238624573,
+        "neutral": 0.326253205537796,
+        "negative": 0.4157358705997467
+      },
+      "seconds": 0.365369,
+      "max_pair_tokens": 213
+    },
+    "general_education.txt": {
+      "category": "complaint",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.09959793090820312,
+        "support": 0.07433910667896271,
+        "feedback": 0.12609542906284332,
+        "complaint": 0.3490711450576782,
+        "sales": 0.12524324655532837,
+        "general_question": 0.06891772150993347,
+        "other": 0.15673547983169556
+      },
+      "sentiment_scores": {
+        "positive": 0.1612713485956192,
+        "neutral": 0.2668321430683136,
+        "negative": 0.5718965530395508
+      },
+      "seconds": 0.352932,
+      "max_pair_tokens": 172
+    },
+    "general_personal.txt": {
+      "category": "meeting",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.33914557099342346,
+        "support": 0.12999770045280457,
+        "feedback": 0.11912883073091507,
+        "complaint": 0.12155462056398392,
+        "sales": 0.11040480434894562,
+        "general_question": 0.058566972613334656,
+        "other": 0.12120158225297928
+      },
+      "sentiment_scores": {
+        "positive": 0.3087434470653534,
+        "neutral": 0.29591307044029236,
+        "negative": 0.39534345269203186
+      },
+      "seconds": 0.36127,
+      "max_pair_tokens": 219
+    },
+    "mixed_language.txt": {
+      "category": "complaint",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.10589174926280975,
+        "support": 0.044953107833862305,
+        "feedback": 0.19420126080513,
+        "complaint": 0.5177150964736938,
+        "sales": 0.02044558711349964,
+        "general_question": 0.02103138528764248,
+        "other": 0.09576177597045898
+      },
+      "sentiment_scores": {
+        "positive": 0.2884330451488495,
+        "neutral": 0.08890832960605621,
+        "negative": 0.6226586699485779
+      },
+      "seconds": 0.151139,
+      "max_pair_tokens": 82
+    },
+    "multiple_intents.txt": {
+      "category": "support",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.12380668520927429,
+        "support": 0.28735223412513733,
+        "feedback": 0.11031854897737503,
+        "complaint": 0.17101840674877167,
+        "sales": 0.0793759897351265,
+        "general_question": 0.04927404597401619,
+        "other": 0.17885415256023407
+      },
+      "sentiment_scores": {
+        "positive": 0.2628169655799866,
+        "neutral": 0.17654913663864136,
+        "negative": 0.5606338381767273
+      },
+      "seconds": 0.387421,
+      "max_pair_tokens": 199
+    },
+    "my_meeting.txt": {
+      "category": "meeting",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.6499042510986328,
+        "support": 0.06959065794944763,
+        "feedback": 0.08755216747522354,
+        "complaint": 0.046359580010175705,
+        "sales": 0.019007747992873192,
+        "general_question": 0.017471550032496452,
+        "other": 0.11011402308940887
+      },
+      "sentiment_scores": {
+        "positive": 0.33529117703437805,
+        "neutral": 0.3062225878238678,
+        "negative": 0.35848623514175415
+      },
+      "seconds": 0.25835,
+      "max_pair_tokens": 159
+    },
+    "my_support.txt": {
+      "category": "complaint",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.18444369733333588,
+        "support": 0.09545394033193588,
+        "feedback": 0.17149192094802856,
+        "complaint": 0.288364976644516,
+        "sales": 0.040155600756406784,
+        "general_question": 0.06450652331113815,
+        "other": 0.15558341145515442
+      },
+      "sentiment_scores": {
+        "positive": 0.3644006848335266,
+        "neutral": 0.20852187275886536,
+        "negative": 0.4270774722099304
+      },
+      "seconds": 0.319982,
+      "max_pair_tokens": 155
+    },
+    "my_unclear.txt": {
+      "category": "complaint",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.24618270993232727,
+        "support": 0.055868301540613174,
+        "feedback": 0.1486108899116516,
+        "complaint": 0.32069820165634155,
+        "sales": 0.027731487527489662,
+        "general_question": 0.04631891846656799,
+        "other": 0.15458936989307404
+      },
+      "sentiment_scores": {
+        "positive": 0.12802164256572723,
+        "neutral": 0.12202354520559311,
+        "negative": 0.749954879283905
+      },
+      "seconds": 0.253617,
+      "max_pair_tokens": 140
+    },
+    "one_fact.txt": {
+      "category": "other",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.13280916213989258,
+        "support": 0.08822881430387497,
+        "feedback": 0.200351282954216,
+        "complaint": 0.1683637797832489,
+        "sales": 0.0787411704659462,
+        "general_question": 0.09541673213243484,
+        "other": 0.23608903586864471
+      },
+      "sentiment_scores": {
+        "positive": 0.20127613842487335,
+        "neutral": 0.37786468863487244,
+        "negative": 0.4208592176437378
+      },
+      "seconds": 0.046187,
+      "max_pair_tokens": 19
+    },
+    "sales_business.txt": {
+      "category": "support",
+      "sentiment": "negative",
+      "category_scores": {
+        "meeting": 0.18203608691692352,
+        "support": 0.31742095947265625,
+        "feedback": 0.1365012526512146,
+        "complaint": 0.15274003148078918,
+        "sales": 0.12753082811832428,
+        "general_question": 0.029222553595900536,
+        "other": 0.054548271000385284
+      },
+      "sentiment_scores": {
+        "positive": 0.35553398728370667,
+        "neutral": 0.252036988735199,
+        "negative": 0.39242905378341675
+      },
+      "seconds": 0.306714,
+      "max_pair_tokens": 193
+    },
+    "sales_selection.txt": {
+      "category": "meeting",
+      "sentiment": "positive",
+      "category_scores": {
+        "meeting": 0.21107885241508484,
+        "support": 0.1568509340286255,
+        "feedback": 0.17910361289978027,
+        "complaint": 0.12971824407577515,
+        "sales": 0.14554454386234283,
+        "general_question": 0.04509849101305008,
+        "other": 0.13260532915592194
+      },
+      "sentiment_scores": {
+        "positive": 0.6795578598976135,
+        "neutral": 0.12701359391212463,
+        "negative": 0.19342853128910065
+      },
+      "seconds": 0.320715,
+      "max_pair_tokens": 201
+    }
+  },
+  "peak_rss_mib": 1032.48
+}
