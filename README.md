@@ -4,12 +4,35 @@
 
 ## Установка
 
-Понадобится Python 3.10 или новее. Выполни команды из корня проекта. Если `.env` уже существует, сохрани его настройки.
+Проект использует Python 3.12 и одно окружение для CLI и локальной модели. Выполни команды из корня проекта.
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+```
+
+## Загрузка локальной модели
+
+[DocumentClassifier](classifier.py) загружает [Multilingual MiniLMv2 L6](https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli) и токенизатор на CPU. Для первого запуска нужен доступ к Hugging Face. Файл `.env` и `LLM_API_KEY` не требуются.
+
+```sh
+HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; print(DocumentClassifier.load().revision)'
+```
+
+После скачивания можно загрузить модель из кеша без сети.
+
+```sh
+HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; print(DocumentClassifier.load().revision)'
+```
+
+В приложении вызови `DocumentClassifier.load()` один раз до обхода файлов и используй полученный экземпляр для всех документов. Импорт `classifier` не загружает модель. Пока доступна только загрузка. В [журнале экспериментов](experiments/classification/experiments.md) приведены замеры времени и памяти.
+
+## Настройка CLI для генерации
+
+Создай файл настроек. Если `.env` уже существует, команда сохранит его содержимое.
+
+```sh
 cp -n .env.example .env
 ```
 
@@ -24,7 +47,7 @@ python main.py sample_inputs/demo_meeting.txt
 python main.py sample_inputs
 ```
 
-Без аргументов `python main.py` обработает все файлы `*.txt` из `sample_inputs/`. Сейчас там десять примеров, поэтому полный запуск потребует десяти запросов к модели. Для своих текстов передай путь к файлу или каталогу. В каталоге утилита читает только `*.txt` в UTF-8 без обхода подкаталогов. Чтобы пропустить один файл, добавь `--skip demo_meeting.txt`.
+Без аргументов `python main.py` обработает все файлы `*.txt` из `sample_inputs/`. Сейчас там 20 примеров, поэтому полный запуск потребует 20 запросов к модели. Для своих текстов передай путь к файлу или каталогу. В каталоге утилита читает только `*.txt` в UTF-8 без обхода подкаталогов. Чтобы пропустить один файл, добавь `--skip demo_meeting.txt`.
 
 Для локального запуска с работающей Ollama и загруженной моделью `qwen3:4b` выполни
 
