@@ -17,6 +17,15 @@ Category = Literal[
 Sentiment = Literal["positive", "neutral", "negative"]
 
 
+class ClassificationResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    category: Category
+    sentiment: Sentiment
+    category_scores: dict[Category, float]
+    sentiment_scores: dict[Sentiment, float]
+
+
 class TextResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
