@@ -1,0 +1,214 @@
+{
+  "variant": "e4",
+  "model": "cointegrated/rubert-tiny-sentiment-balanced",
+  "revision": "e0679dd4460e48648f5d4d819ae0f505384f5a9d",
+  "python": "3.12.9",
+  "torch": "2.2.2",
+  "transformers": "4.57.6",
+  "threads": 4,
+  "load_s": 3.793259,
+  "load_peak_rss_mib": 260.32,
+  "results": {
+    "complaint_emotional.txt": {
+      "sentiment": "negative",
+      "sentiment_scores": {
+        "negative": 0.7614536285400391,
+        "neutral": 0.23600547015666962,
+        "positive": 0.0025409262161701918
+      },
+      "seconds": 0.018537,
+      "tokens": 234
+    },
+    "complaint_refund.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.008450551889836788,
+        "neutral": 0.982256293296814,
+        "positive": 0.009293134324252605
+      },
+      "seconds": 0.017628,
+      "tokens": 258
+    },
+    "conflicting_dates.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.002177391666918993,
+        "neutral": 0.9963722229003906,
+        "positive": 0.0014503372367471457
+      },
+      "seconds": 0.013792,
+      "tokens": 70
+    },
+    "demo_meeting.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.0008717965101823211,
+        "neutral": 0.9939272403717041,
+        "positive": 0.005200953688472509
+      },
+      "seconds": 0.006318,
+      "tokens": 80
+    },
+    "demo_support.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.1598242074251175,
+        "neutral": 0.8247472047805786,
+        "positive": 0.015428612008690834
+      },
+      "seconds": 0.008213,
+      "tokens": 71
+    },
+    "demo_unclear_request.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.053053803741931915,
+        "neutral": 0.9287057518959045,
+        "positive": 0.01824045181274414
+      },
+      "seconds": 0.006372,
+      "tokens": 75
+    },
+    "english_request.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.053499117493629456,
+        "neutral": 0.9446516036987305,
+        "positive": 0.0018492891686037183
+      },
+      "seconds": 0.0084,
+      "tokens": 67
+    },
+    "feedback_mixed.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "negative": 0.005268446169793606,
+        "neutral": 0.1265803873538971,
+        "positive": 0.8681511878967285
+      },
+      "seconds": 0.019424,
+      "tokens": 250
+    },
+    "feedback_positive.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.1656329333782196,
+        "neutral": 0.8168061971664429,
+        "positive": 0.017560793086886406
+      },
+      "seconds": 0.018572,
+      "tokens": 262
+    },
+    "feedback_suggestion.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.06054520979523659,
+        "neutral": 0.9123106598854065,
+        "positive": 0.027144134044647217
+      },
+      "seconds": 0.01694,
+      "tokens": 246
+    },
+    "general_education.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.37843039631843567,
+        "neutral": 0.5998161435127258,
+        "positive": 0.0217534638941288
+      },
+      "seconds": 0.020184,
+      "tokens": 202
+    },
+    "general_personal.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "negative": 0.004427529871463776,
+        "neutral": 0.3547348976135254,
+        "positive": 0.640837550163269
+      },
+      "seconds": 0.015738,
+      "tokens": 251
+    },
+    "mixed_language.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.30757936835289,
+        "neutral": 0.6542367339134216,
+        "positive": 0.03818400576710701
+      },
+      "seconds": 0.007505,
+      "tokens": 83
+    },
+    "multiple_intents.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.08739946037530899,
+        "neutral": 0.8785061240196228,
+        "positive": 0.03409446403384209
+      },
+      "seconds": 0.013961,
+      "tokens": 224
+    },
+    "my_meeting.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.00030094024259597063,
+        "neutral": 0.6184709072113037,
+        "positive": 0.38122814893722534
+      },
+      "seconds": 0.01253,
+      "tokens": 169
+    },
+    "my_support.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.014587229117751122,
+        "neutral": 0.9850870370864868,
+        "positive": 0.00032576097873970866
+      },
+      "seconds": 0.013681,
+      "tokens": 194
+    },
+    "my_unclear.txt": {
+      "sentiment": "negative",
+      "sentiment_scores": {
+        "negative": 0.6313955187797546,
+        "neutral": 0.33147236704826355,
+        "positive": 0.03713216632604599
+      },
+      "seconds": 0.011347,
+      "tokens": 157
+    },
+    "one_fact.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "negative": 0.011130127124488354,
+        "neutral": 0.8353381752967834,
+        "positive": 0.15353170037269592
+      },
+      "seconds": 0.004659,
+      "tokens": 8
+    },
+    "sales_business.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "negative": 0.0006352666532620788,
+        "neutral": 0.43612462282180786,
+        "positive": 0.563240110874176
+      },
+      "seconds": 0.0207,
+      "tokens": 247
+    },
+    "sales_selection.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "negative": 0.0069095841608941555,
+        "neutral": 0.38187724351882935,
+        "positive": 0.6112131476402283
+      },
+      "seconds": 0.01648,
+      "tokens": 250
+    }
+  },
+  "peak_rss_mib": 294.65
+}

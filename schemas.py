@@ -15,19 +15,35 @@ Category = Literal[
     "other",
 ]
 Sentiment = Literal["positive", "neutral", "negative"]
+Intent = Literal["search_info", "check_status", "diagnose_issue", "perform_action", "generate_text"]
 
 
-class TextResult(BaseModel):
+class BaseSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+
+class ClassificationResult(BaseSchema):
+    category: Category
+    sentiment: Sentiment
+    intent: Intent | None
+    category_scores: dict[Category, float]
+    sentiment_scores: dict[Sentiment, float]
+    intent_scores: dict[Intent, float]
+
+
+class PreparedPrompt(BaseSchema):
+    classification: ClassificationResult
+    system_prompt: NonEmptyText
+    user_prompt: NonEmptyText
+
+
+class TextResult(BaseSchema):
     summary: NonEmptyText
     key_points: KeyPoints
     helpful_response: NonEmptyText
 
 
-class StructuredTextResult(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class StructuredTextResult(BaseSchema):
     summary: NonEmptyText
     category: Category | None = None
     sentiment: Sentiment | None = None

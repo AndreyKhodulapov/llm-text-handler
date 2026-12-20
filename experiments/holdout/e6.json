@@ -1,0 +1,92 @@
+{
+  "variant": "e6",
+  "model": "seara/rubert-base-cased-russian-sentiment",
+  "revision": "d09619927897994a405b7a087b2bb04c5921e3f7",
+  "task": "sentiment",
+  "python": "3.12.9",
+  "torch": "2.2.2",
+  "transformers": "4.57.6",
+  "threads": 4,
+  "load_s": 5.114227,
+  "load_peak_rss_mib": 329.48,
+  "id2label": {
+    "0": "neutral",
+    "1": "positive",
+    "2": "negative"
+  },
+  "max_length": 512,
+  "results": {
+    "audio_guide.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "neutral": 0.01059741247445345,
+        "positive": 0.9887616038322449,
+        "negative": 0.0006409897468984127
+      },
+      "seconds": 0.801519,
+      "tokens": 62
+    },
+    "catalog.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "neutral": 0.9828164577484131,
+        "positive": 0.008619298227131367,
+        "negative": 0.008564203977584839
+      },
+      "seconds": 0.091634,
+      "tokens": 54
+    },
+    "hall.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "neutral": 0.7150036692619324,
+        "positive": 0.004103186074644327,
+        "negative": 0.28089311718940735
+      },
+      "seconds": 0.088905,
+      "tokens": 49
+    },
+    "installation.txt": {
+      "sentiment": "negative",
+      "sentiment_scores": {
+        "neutral": 0.28747832775115967,
+        "positive": 0.004527413751929998,
+        "negative": 0.707994282245636
+      },
+      "seconds": 0.095707,
+      "tokens": 63
+    },
+    "recording.txt": {
+      "sentiment": "negative",
+      "sentiment_scores": {
+        "neutral": 0.07004692405462265,
+        "positive": 0.003482283093035221,
+        "negative": 0.9264708757400513
+      },
+      "seconds": 0.123885,
+      "tokens": 97
+    },
+    "sky.txt": {
+      "sentiment": "neutral",
+      "sentiment_scores": {
+        "neutral": 0.9762399196624756,
+        "positive": 0.007062708493322134,
+        "negative": 0.01669742539525032
+      },
+      "seconds": 0.096842,
+      "tokens": 44
+    },
+    "studio.txt": {
+      "sentiment": "positive",
+      "sentiment_scores": {
+        "neutral": 0.40268123149871826,
+        "positive": 0.5890493988990784,
+        "negative": 0.008269354701042175
+      },
+      "seconds": 0.093332,
+      "tokens": 62
+    }
+  },
+  "peak_rss_mib": 663.13,
+  "truncated_documents": 0
+}
