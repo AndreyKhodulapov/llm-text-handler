@@ -9,72 +9,73 @@ if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
 
-DEFAULT_MODEL_NAME = "MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli"
+CATEGORY_MODEL = "MoritzLaurer/bge-m3-zeroshot-v2.0"
+CATEGORY_REVISION = "9abf1c8aaeb82a2447809c20753ed0b106b76652"
+SENTIMENT_MODEL = "seara/rubert-base-cased-russian-sentiment"
+SENTIMENT_REVISION = "d09619927897994a405b7a087b2bb04c5921e3f7"
 
+# E7 used the same hypotheses and candidate order as E2.
 CATEGORY_HYPOTHESES: dict[Category, str] = {
-    "meeting": "This text is about a meeting.",
-    "support": "This text is a support request.",
-    "feedback": "This text is feedback.",
-    "complaint": "This text is a complaint.",
-    "sales": "This text is a sales inquiry.",
-    "general_question": "This text is a general question.",
-    "other": "This text is about another topic.",
-}
-
-SENTIMENT_HYPOTHESES: dict[Sentiment, str] = {
-    "positive": "The author's sentiment is positive.",
-    "neutral": "The author's sentiment is neutral.",
-    "negative": "The author's sentiment is negative.",
+    "meeting": "This document describes a meeting, the decisions made or the action items agreed upon by the participants.",
+    "support": "The author reports a technical problem or needs help with access or the status of a request.",
+    "feedback": "The author shares their experience with a product or service and evaluates it or suggests an improvement.",
+    "complaint": "The author complains about poor service, a broken promise or a failure to deliver what they paid for.",
+    "sales": "The author is considering a purchase and asks about products, pricing plans or terms of sale.",
+    "general_question": "The author asks for an explanation of a general topic or advice on a personal matter.",
+    "other": "This is an announcement or a writing task unrelated to the other topics.",
 }
 
 
 @dataclass
-class DocumentClassifier:
+class _Model:
     model: PreTrainedModel
     tokenizer: PreTrainedTokenizerBase
-    revision: str | None
+    max_length: int
 
     @classmethod
-    def load(cls, model_name: str = DEFAULT_MODEL_NAME) -> Self:
-        """Load once at startup and reuse the instance for all documents."""
+    def load(cls, name: str, revision: str) -> Self:
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        model = AutoModelForSequenceClassification.from_pretrained(model_name, use_safetensors=True)
+        model = AutoModelForSequenceClassification.from_pretrained(name, revision=revision, use_safetensors=True)
         model.cpu().eval()
+        tokenizer = AutoTokenizer.from_pretrained(name, revision=revision)
+        max_length = min(tokenizer.model_max_length, model.config.max_position_embeddings)
+        return cls(model=model, tokenizer=tokenizer, max_length=max_length)
 
-        # Keep the tokenizer on the same Hub revision as the weights.
-        revision = model.config._commit_hash
-        tokenizer = AutoTokenizer.from_pretrained(model_name, revision=revision)
-        return cls(model=model, tokenizer=tokenizer, revision=revision)
+
+@dataclass
+class DocumentClassifier:
+    category: _Model
+    sentiment: _Model
+    entailment_id: int
+    sentiment_labels: tuple[Sentiment, ...]
+
+    @classmethod
+    def load(cls) -> Self:
+        """Load both models once at startup and reuse them for all documents."""
+        category = _Model.load(CATEGORY_MODEL, CATEGORY_REVISION)
+        entailment_id = category.model.config.label2id.get("entailment")
+        if entailment_id is None:
+            raise ValueError("В конфигурации модели категории отсутствует метка entailment.")
+
+        sentiment = _Model.load(SENTIMENT_MODEL, SENTIMENT_REVISION)
+        config = sentiment.model.config
+        labels = tuple(config.id2label[i] for i in range(config.num_labels))
+        if labels != ("neutral", "positive", "negative"):
+            raise ValueError(f"Неожиданные метки RuBERT: {labels}")
+
+        return cls(category=category, sentiment=sentiment, entailment_id=entailment_id, sentiment_labels=labels)
 
     def classify(self, text: str) -> ClassificationResult:
-        """Score category and sentiment independently in a single NLI batch."""
+        """Score category and sentiment independently from the original text."""
         if not text.strip():
             raise ValueError("Входной текст пуст.")
 
         import torch
 
-        entailment_id = self.model.config.label2id.get("entailment")
-        if entailment_id is None:
-            raise ValueError("В конфигурации модели отсутствует метка entailment.")
-
-        hypotheses = [*CATEGORY_HYPOTHESES.values(), *SENTIMENT_HYPOTHESES.values()]
-        inputs = self.tokenizer(
-            [text] * len(hypotheses),
-            text_pair=hypotheses,
-            padding=True,
-            truncation="only_first",
-            max_length=self.tokenizer.model_max_length,
-            return_tensors="pt",
-        )
-
         with torch.inference_mode():
-            logits = self.model(**inputs).logits[:, entailment_id]
-            category_logits, sentiment_logits = logits.split(
-                [len(CATEGORY_HYPOTHESES), len(SENTIMENT_HYPOTHESES)]
-            )
-            category_scores = dict(zip(CATEGORY_HYPOTHESES, category_logits.softmax(dim=0).tolist(), strict=True))
-            sentiment_scores = dict(zip(SENTIMENT_HYPOTHESES, sentiment_logits.softmax(dim=0).tolist(), strict=True))
+            category_scores = self._classify_category(text)
+            sentiment_scores = self._classify_sentiment(text)
 
         return ClassificationResult(
             category=max(category_scores, key=category_scores.__getitem__),
@@ -82,3 +83,26 @@ class DocumentClassifier:
             category_scores=category_scores,
             sentiment_scores=sentiment_scores,
         )
+
+    def _classify_category(self, text: str) -> dict[Category, float]:
+        hypotheses = list(CATEGORY_HYPOTHESES.values())
+        inputs = self.category.tokenizer(
+            [text] * len(hypotheses),
+            text_pair=hypotheses,
+            padding=True,
+            truncation="only_first",
+            max_length=self.category.max_length,
+            return_tensors="pt",
+        )
+        logits = self.category.model(**inputs).logits[:, self.entailment_id]
+        return dict(zip(CATEGORY_HYPOTHESES, logits.softmax(dim=0).tolist(), strict=True))
+
+    def _classify_sentiment(self, text: str) -> dict[Sentiment, float]:
+        inputs = self.sentiment.tokenizer(
+            text,
+            truncation="only_first",
+            max_length=self.sentiment.max_length,
+            return_tensors="pt",
+        )
+        logits = self.sentiment.model(**inputs).logits[0]
+        return dict(zip(self.sentiment_labels, logits.softmax(dim=0).tolist(), strict=True))

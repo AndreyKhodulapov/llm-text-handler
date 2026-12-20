@@ -4,7 +4,7 @@
 
 ## Установка
 
-Проект использует Python 3.12 и одно окружение для CLI и локальной модели. Выполни команды из корня проекта.
+Проект использует Python 3.12 и одно окружение для CLI и локальных моделей. Выполни команды из корня проекта.
 
 ```sh
 python3.12 -m venv .venv
@@ -12,21 +12,23 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-## Загрузка локальной модели
+## Загрузка локальных моделей
 
-[DocumentClassifier](classifier.py) загружает [Multilingual MiniLMv2 L6](https://huggingface.co/MoritzLaurer/multilingual-MiniLMv2-L6-mnli-xnli) и токенизатор на CPU. Для первого запуска нужен доступ к Hugging Face. Файл `.env` и `LLM_API_KEY` не требуются.
+[DocumentClassifier](classifier.py) загружает на CPU две модели и их токенизаторы. [BGE-M3](https://huggingface.co/MoritzLaurer/bge-m3-zeroshot-v2.0) определяет категорию, [RuBERT-base](https://huggingface.co/seara/rubert-base-cased-russian-sentiment) — тональность. Для каждой пары весов и токенизатора в коде закреплена ревизия из [экспериментов E7 и E6](experiments/classification/experiments.md#e5e8).
 
-```sh
-HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; print(DocumentClassifier.load().revision)'
-```
-
-После скачивания можно загрузить модель из кеша без сети.
+При первой загрузке нужен доступ к Hugging Face. Локальная классификация работает без `.env`, `LLM_API_KEY` и вызовов LLM.
 
 ```sh
-HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; print(DocumentClassifier.load().revision)'
+HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
-В приложении вызови `DocumentClassifier.load()` один раз до обхода файлов и используй полученный экземпляр для всех документов. Импорт `classifier` не загружает модель. В [журнале экспериментов](experiments/classification/experiments.md) приведены замеры времени и памяти.
+После скачивания можно загрузить обе модели из кеша без сети.
+
+```sh
+HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
+```
+
+Вызови `DocumentClassifier.load()` один раз до обхода файлов и используй полученный экземпляр для всех документов. Импорт `classifier` не загружает модели. Текущий CLI генерации запускается отдельно и пока не использует классификатор.
 
 ## Локальная классификация
 
@@ -40,11 +42,13 @@ result = classifier.classify("Не могу войти в личный каби�
 print(result.model_dump_json(indent=2))
 ```
 
-За один проход MiniLM оценивает семь гипотез о категории и три о тональности. Для каждой гипотезы берём логит `entailment` — оценку того, насколько текст подтверждает гипотезу. Нейтральную тональность проверяем отдельной гипотезой. Метка `neutral` самой NLI-модели означает, что данных для подтверждения или опровержения гипотезы недостаточно.
+**Категория.** BGE-M3 за один проход оценивает семь пар «документ и гипотеза» с формулировками из [E2](experiments/classification/e2.json). Для каждой пары берём логит `entailment` — оценку того, насколько текст подтверждает гипотезу. Применяем `softmax` к семи логитам и выбираем максимум. Категория `other` участвует наравне с остальными, без отдельного порога.
 
-Внутри каждой группы применяем `softmax` и выбираем метку с максимальной оценкой. Значения в `category_scores` и `sentiment_scores` суммируются до единицы в каждом словаре. Сравнивать оценки стоит только внутри одной группы.
+**Тональность.** RuBERT получает исходный текст без гипотез и предсказанной категории. Применяем `softmax` к трём логитам и выбираем максимум. Порядок меток `neutral`, `positive`, `negative` задан в конфигурации RuBERT.
 
-Предел MiniLM — 512 токенов на пару с учётом гипотезы и служебных токенов. Если пара длиннее, токенизатор обрезает конец документа, сохраняя гипотезу целиком. Для последующей сборки промпта остаётся доступен полный исходный текст.
+Значения в `category_scores` и `sentiment_scores` суммируются до единицы в каждом словаре. Сравнивать оценки стоит только внутри одной группы. В [финальной проверке](experiments/classification/experiments.md#holdout) обе метки совпали с разметкой у 5 из 7 документов. В двух случаях BGE-M3 выбрала `other` вместо `meeting` и `feedback`.
+
+У обеих моделей лимит 512 токенов с учётом служебных токенов. У BGE-M3 в лимит входит и гипотеза. Каждый токенизатор независимо обрезает конец документа при превышении лимита. Гипотеза сохраняется целиком, а полный исходный текст остаётся доступен для сборки промпта.
 
 ## Настройка CLI для генерации
 
