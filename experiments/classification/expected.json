@@ -1,0 +1,22 @@
+{
+  "complaint_emotional.txt":  {"category": "complaint",        "sentiment": "negative"},
+  "complaint_refund.txt":     {"category": "complaint",        "sentiment": "negative"},
+  "conflicting_dates.txt":    {"category": "meeting",          "sentiment": "neutral"},
+  "demo_meeting.txt":         {"category": "meeting",          "sentiment": "neutral"},
+  "demo_support.txt":         {"category": "support",          "sentiment": "neutral"},
+  "demo_unclear_request.txt": {"category": "other",            "sentiment": "neutral"},
+  "english_request.txt":      {"category": "support",          "sentiment": "neutral"},
+  "feedback_mixed.txt":       {"category": "feedback",         "sentiment": "negative"},
+  "feedback_positive.txt":    {"category": "feedback",         "sentiment": "positive"},
+  "feedback_suggestion.txt":  {"category": "feedback",         "sentiment": "neutral"},
+  "general_education.txt":    {"category": "general_question", "sentiment": "neutral"},
+  "general_personal.txt":     {"category": "general_question", "sentiment": "neutral"},
+  "mixed_language.txt":       {"category": "support",          "sentiment": "neutral"},
+  "multiple_intents.txt":     {"category": "complaint",        "sentiment": "negative"},
+  "my_meeting.txt":           {"category": "meeting",          "sentiment": "neutral"},
+  "my_support.txt":           {"category": "support",          "sentiment": "neutral"},
+  "my_unclear.txt":           {"category": "support",          "sentiment": "neutral"},
+  "one_fact.txt":             {"category": "other",            "sentiment": "neutral"},
+  "sales_business.txt":       {"category": "sales",            "sentiment": "neutral"},
+  "sales_selection.txt":      {"category": "sales",            "sentiment": "neutral"}
+}
