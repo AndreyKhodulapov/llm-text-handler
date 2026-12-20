@@ -1,6 +1,14 @@
+from typing import Literal, TypedDict
 from urllib.parse import urlsplit
 
 from openai import OpenAI
+
+
+class GenerationSettings(TypedDict):
+    temperature: float
+    seed: int
+    max_tokens: int
+    stream: Literal[False]
 
 
 class LLMClient:
@@ -11,6 +19,7 @@ class LLMClient:
         base_url: str,
         model: str,
         reasoning_effort: str | None = None,
+        generation: GenerationSettings | None = None,
     ) -> None:
         self._client = OpenAI(
             api_key=api_key,
@@ -21,6 +30,7 @@ class LLMClient:
         self.calls = 0
         self.usage = None
         self._model = model
+        self._generation = generation
         self.metadata = {}
         self._extra_body = None
         if reasoning_effort:
@@ -41,6 +51,7 @@ class LLMClient:
             ],
             response_format={"type": "json_object"},
             extra_body=self._extra_body,
+            **(self._generation or {}),
         )
 
         self.metadata = {

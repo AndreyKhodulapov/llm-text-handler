@@ -1,4 +1,4 @@
-"""Шаг 4.5. Предпросмотр из корня проекта: python -m experiments.routing.api"""
+"""Шаги 4.5 и 4.6. Предпросмотр повтора: python -m experiments.routing.api --local-settings"""
 import argparse
 import hashlib
 import json
@@ -9,15 +9,22 @@ from time import perf_counter
 from dotenv import dotenv_values
 from openai import APIError, APIStatusError
 
-from llm_client import LLMClient
+from llm_client import GenerationSettings, LLMClient
 from schemas import ClassificationResult
 
 from .few_shot import EXAMPLES, LOCAL, example_block
-from .run import ROOT, prepare_cases, validate_answer
+from .run import ROOT, SETTINGS, prepare_cases, validate_answer
 
 MODEL = "nvidia/nemotron-3.5-super-vl:free"
 BASE_URL = "https://openrouter.ai/api/v1"
 REPORT = LOCAL / "routing_api_45.json"
+LOCAL_SETTINGS_REPORT = LOCAL / "routing_api_46.json"
+LOCAL_GENERATION: GenerationSettings = {
+    "temperature": SETTINGS["options"]["temperature"],
+    "seed": SETTINGS["options"]["seed"],
+    "max_tokens": SETTINGS["options"]["num_predict"],
+    "stream": SETTINGS["stream"],
+}
 PROMPT_SHA256 = "2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720"
 EXAMPLE_BY_ROUTE = {("meeting", "neutral"): "meeting", ("support", "neutral"): "support"}
 DAILY_LIMIT = 50
@@ -45,13 +52,16 @@ def prepare_jobs():
     return jobs
 
 
-def load_report(jobs):
+def load_report(jobs, path, generation):
     settings = {"version": "v2_routed", "model": MODEL, "reasoning_effort": "none",
                 "prompt_sha256": PROMPT_SHA256}
-    if not REPORT.exists():
+    if not path.exists():
+        if generation is not None:
+            settings["generation"] = generation
         return {**settings, "attempts": []}
-    report = json.loads(REPORT.read_text(encoding="utf-8"))
-    if not isinstance(report, dict) or any(report.get(k) != v for k, v in settings.items()):
+    report = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(report, dict) or report.get("generation") != generation
+            or any(report.get(k) != v for k, v in settings.items())):
         raise ValueError("Настройки сохранённого прогона отличаются.")
     attempts = report.get("attempts")
     if not isinstance(attempts, list) or len(attempts) > len(jobs):
@@ -62,28 +72,34 @@ def load_report(jobs):
     return report
 
 
-def save(report):
-    temp = REPORT.with_suffix(".tmp")
+def save(report, path):
+    temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(REPORT)
+    temp.replace(path)
 
 
-def batch_size(done, spent_today, limit):
+def recorded_today(attempts):
+    today = datetime.now(UTC).date()
+    return sum(a["calls"] for a in attempts
+               if datetime.fromisoformat(a["started_at"]).astimezone(UTC).date() == today)
+
+
+def batch_size(done, spent_today, limit, *, single_first=True):
     # Расход включает все предыдущие попытки за сегодня, в том числе таймауты.
     available = DAILY_LIMIT - RESERVE - spent_today
     for target in (10, 6):
         if done < target and target - done <= available:
             # Первый ответ проверяем отдельно до отправки остальных документов.
-            return min(target - done, limit) if done else 1
+            return 1 if single_first and not done else min(target - done, limit)
     return 0
 
 
-def send_one(client, job, report):
+def send_one(client, job, report, path):
     attempt = {**job, "started_at": datetime.now(UTC).isoformat(), "status": "pending",
                "calls": 1}
     # При прерывании процесса эта попытка уже занята и не будет отправлена повторно.
     report["attempts"].append(attempt)
-    save(report)
+    save(report, path)
     start = perf_counter()
     try:
         content = client.complete(job["system_prompt"], job["user_prompt"])
@@ -108,26 +124,35 @@ def send_one(client, job, report):
             attempt["status"] = "failed"
         elif "result" in attempt:
             attempt["status"] = "success"
-        save(report)
+        save(report, path)
     return attempt
 
 
-def run(args):
+def run(args, path):
     jobs = prepare_jobs()
-    report = load_report(jobs)
+    generation = LOCAL_GENERATION if args.local_settings else None
+    report = load_report(jobs, path, generation)
     done = len(report["attempts"])
-    count = batch_size(done, args.spent_today or 0, args.limit)
-    print(f"{MODEL} · v2_routed · учтено {done}/{len(jobs)} · отчёт {REPORT}")
+    spent = args.spent_today
+    if args.local_settings:
+        original = load_report(jobs, REPORT, None)
+        known = recorded_today(original["attempts"] + report["attempts"])
+        spent = max(known, spent or 0)
+        print(f"Учтено попыток за сегодня (UTC) — {spent}, из них в отчётах 4.5 и 4.6 — {known}.")
+    count = batch_size(done, spent or 0, args.limit, single_first=not args.local_settings)
+    print(f"{MODEL} · v2_routed · учтено {done}/{len(jobs)} · отчёт {path}")
+    if generation:
+        print(" ".join(f"{key}={value}" for key, value in generation.items()))
     for attempt in report["attempts"]:
         print(attempt["file"], attempt["status"], "— пропуск")
     for i, job in enumerate(jobs[done:]):
         labels = job["classification"]
-        marker = "→" if i < count and args.spent_today is not None else " "
+        marker = "→" if i < count and spent is not None else " "
         print(marker, job["file"], labels["category"], labels["sentiment"],
               "· пример", job["example"] or "—")
     if not args.send:
         print("Предпросмотр. Запросов к API нет.")
-        if args.spent_today is not None:
+        if spent is not None:
             print(f"При отправке будет до {count} запросов.")
         return 0
     print(f"Запросов к OpenRouter в этом запуске — до {count}.", flush=True)
@@ -141,40 +166,52 @@ def run(args):
     if not key or not key.strip():
         raise ValueError("Укажи LLM_API_KEY в .env или окружении.")
     client = LLMClient(api_key=key.strip(), base_url=BASE_URL, model=MODEL,
-                       reasoning_effort=report["reasoning_effort"])
+                       reasoning_effort=report["reasoning_effort"], generation=generation)
     for job in jobs[done:done + count]:
-        attempt = send_one(client, job, report)
+        attempt = send_one(client, job, report, path)
         if attempt["status"] != "success":
+            if args.local_settings and (isinstance(attempt["error"], list)
+                                        or attempt.get("within_limits") is False):
+                print(job["file"], "ошибка проверки", attempt["error"], flush=True)
+                continue
             print(job["file"], "остановка", attempt["error"])
             return 1
         print(job["file"], attempt["actual_model"], attempt["finish_reason"],
               "схема и лимиты в порядке", attempt["seconds"], "с", flush=True)
+    if args.local_settings:
+        attempts = report["attempts"]
+        passed = sum(a["status"] == "success" for a in attempts)
+        print(f"Проверки прошли {passed} из {len(attempts)}. Осталось документов — {len(jobs)-len(attempts)}.")
+        return int(passed != len(attempts))
     return 0
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Проверка динамического промпта шага 4.5")
+    parser = argparse.ArgumentParser(description="Проверка динамического промпта через OpenRouter")
+    parser.add_argument("--local-settings", action="store_true",
+                        help="Шаг 4.6 с параметрами локального прогона и отдельным отчётом")
     parser.add_argument("--send", action="store_true", help="Отправить запросы в OpenRouter")
-    parser.add_argument("--spent-today", type=int, help="Все уже потраченные за сегодня запросы")
+    parser.add_argument("--spent-today", type=int, help="Общее число запросов за сегодня, включая отчёты 4.5 и 4.6")
     parser.add_argument("--limit", type=int, default=10, help="Максимум новых запросов в этом запуске")
     args = parser.parse_args(argv)
-    if args.send and args.spent_today is None:
+    if args.send and not args.local_settings and args.spent_today is None:
         parser.error("Для отправки укажи --spent-today с учётом предыдущих попыток.")
     if args.spent_today is not None and args.spent_today < 0:
         parser.error("--spent-today должен быть неотрицательным.")
     if not 1 <= args.limit <= 10:
         parser.error("--limit должен быть от 1 до 10.")
+    path = LOCAL_SETTINGS_REPORT if args.local_settings else REPORT
     try:
         if not args.send:
-            return run(args)
-        REPORT.parent.mkdir(parents=True, exist_ok=True)
-        lock = REPORT.with_suffix(".lock")
+            return run(args, path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = path.with_suffix(".lock")
         try:
             lock.touch(exist_ok=False)
         except FileExistsError:
             parser.error(f"Отправка уже запущена. Если процесс аварийно завершился, проверь отчёт и удали {lock}.")
         try:
-            return run(args)
+            return run(args, path)
         finally:
             lock.unlink()
     except (ValueError, OSError) as exc:

@@ -26,7 +26,9 @@ class RoutingApiTest(unittest.TestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(directory) / "report.json"
+        self.repeat_path = Path(directory) / "repeat.json"
         self.enterContext(patch.object(api, "REPORT", self.path))
+        self.enterContext(patch.object(api, "LOCAL_SETTINGS_REPORT", self.repeat_path))
         self.enterContext(patch.dict(os.environ, {"LLM_API_KEY": "test-key"}))
         self.sdk = self.enterContext(patch("llm_client.OpenAI"))
         self.create = self.sdk.return_value.chat.completions.create
@@ -85,6 +87,48 @@ class RoutingApiTest(unittest.TestCase):
                 "summary": "Итоги", "key_points": ["Раз", "Два", "Три"], "final_answer": "Ответ",
             })
         self.assertNotIn("test-key", self.output.getvalue() + self.path.read_text(encoding="utf-8"))
+
+    def test_local_settings_preserve_prompts_and_original_report(self):
+        self.assertEqual(self.send(0), 0)
+        original = self.path.read_bytes()
+        original_request = self.create.call_args.kwargs
+        self.assertEqual(api.main(["--local-settings"]), 0)
+        self.assertFalse(self.repeat_path.exists())
+        self.assertEqual(self.send(1, "--local-settings", "--limit", "1"), 0)
+        options = {"temperature": 0, "seed": 42, "max_tokens": 1024, "stream": False}
+        self.assertEqual(self.create.call_args.kwargs, {**original_request, **options})
+        self.assertEqual(self.send(2, "--local-settings", "--limit", "1"), 0)
+        report = json.loads(self.repeat_path.read_text())
+        self.assertEqual(report["generation"], options)
+        self.assertEqual([a["file"] for a in report["attempts"]], ["demo_meeting.txt", "my_meeting.txt"])
+        report["generation"]["seed"] = 43
+        self.repeat_path.write_text(json.dumps(report))
+        with self.assertRaises(SystemExit):
+            self.send(3, "--local-settings")
+        self.assertEqual(self.create.call_count, 3)
+        self.assertEqual(self.path.read_bytes(), original)
+
+    def test_repeat_finishes_batch_despite_validation_errors(self):
+        long_answer = json.dumps({**ANSWER, "summary": "слово " * 41})
+        self.create.side_effect = [completion("{}"), completion(long_answer)] + [completion()] * 8
+        self.assertEqual(api.main(["--local-settings", "--send"]), 1)
+        attempts = json.loads(self.repeat_path.read_text())["attempts"]
+        self.assertEqual([a["status"] for a in attempts], ["failed"] * 2 + ["success"] * 8)
+        self.assertIn("Проверки прошли 8 из 10", self.output.getvalue())
+        api.main(["--local-settings", "--send"])
+        self.assertEqual(self.create.call_count, 10)
+        self.assertFalse(self.path.exists())
+
+    def test_repeat_counts_both_reports_and_stops_on_api_error(self):
+        self.assertEqual(self.send(0), 0)
+        self.create.side_effect = APITimeoutError(request=httpx.Request("POST", api.BASE_URL))
+        self.assertEqual(api.main(["--local-settings", "--send"]), 1)
+        self.assertEqual(self.create.call_count, 2)
+        self.create.side_effect = None
+        self.assertEqual(self.send(40, "--local-settings"), 1)
+        self.assertEqual(api.main(["--local-settings", "--send"]), 1)
+        self.assertIn("в отчётах 4.5 и 4.6 — 2", self.output.getvalue())
+        self.assertEqual(self.create.call_count, 11)
 
     def test_budget_and_limit(self):
         self.assertEqual(self.send(34), 0)
