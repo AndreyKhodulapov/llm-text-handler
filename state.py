@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
+from extraction import ExtractedMeaning
 from graph import StepTrace, StopReason
 from schemas import ClassificationResult, PreparedPrompt, StructuredTextResult
 
@@ -34,6 +35,7 @@ class PipelineState:
     stop_reason: StopReason | None = None
     step_result: str | None = None
     step_metadata: dict[str, object] = field(default_factory=dict)
+    extracted: ExtractedMeaning | None = None
     classification: ClassificationResult | None = None
     prepared_prompt: PreparedPrompt | None = None
     example_key: str | None = None
