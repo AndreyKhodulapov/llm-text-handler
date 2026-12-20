@@ -1,10 +1,12 @@
 from collections.abc import Callable
-from dataclasses import dataclass
+from copy import deepcopy
+from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Literal, Protocol
 
 START = "START"
 END = "END"
+type StopReason = Literal["completed", "error"]
 
 
 @dataclass(frozen=True)
@@ -15,14 +17,16 @@ class StepTrace:
     error: str | None
     next_node: str | None
     transition_reason: Literal["fixed_edge", "error"]
+    metadata: dict[str, object] = field(default_factory=dict)
 
 
 class GraphState(Protocol):
     """An operation can set step_result to describe its changes in the trace."""
 
     history: list[StepTrace]
-    stop_reason: Literal["completed", "error"] | None
+    stop_reason: StopReason | None
     step_result: str | None
+    step_metadata: dict[str, object]
 
 
 class PipelineGraph[State: GraphState]:
@@ -70,13 +74,21 @@ class PipelineGraph[State: GraphState]:
             raise ValueError(f"Недостижимые узлы: {', '.join(sorted(unreachable))}")
         return route
 
-    def run(self, state: State) -> State:
-        """Raise on invalid configuration and record operation failures in state."""
+    def run(
+        self,
+        state: State,
+        *,
+        on_update: Callable[[State, str | None], None] | None = None,
+    ) -> State:
+        """Report the active node before each operation and the final state on exit."""
         route = self._route()
         state.history = []
         state.stop_reason = None
         for name in route:
             state.step_result = None
+            state.step_metadata = {}
+            if on_update is not None:
+                on_update(state, name)
             error = None
             start = perf_counter()
             try:
@@ -92,10 +104,13 @@ class PipelineGraph[State: GraphState]:
                 error=error,
                 next_node=None if error else self._edges[name],
                 transition_reason="error" if error else "fixed_edge",
+                metadata=deepcopy(state.step_metadata),
             ))
             if error is not None:
                 state.stop_reason = "error"
-                return state
-
-        state.stop_reason = "completed"
+                break
+        else:
+            state.stop_reason = "completed"
+        if on_update is not None:
+            on_update(state, None)
         return state
