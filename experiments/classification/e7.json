@@ -1,0 +1,310 @@
+{
+  "variant": "e7",
+  "model": "MoritzLaurer/bge-m3-zeroshot-v2.0",
+  "revision": "9abf1c8aaeb82a2447809c20753ed0b106b76652",
+  "task": "category",
+  "python": "3.12.9",
+  "torch": "2.2.2",
+  "transformers": "4.57.6",
+  "threads": 4,
+  "load_s": 7.761836,
+  "load_peak_rss_mib": 3408.48,
+  "id2label": {
+    "0": "entailment",
+    "1": "not_entailment"
+  },
+  "max_length": 512,
+  "results": {
+    "complaint_emotional.txt": {
+      "category": "complaint",
+      "category_scores": {
+        "meeting": 0.010873846709728241,
+        "support": 0.31096282601356506,
+        "feedback": 0.07191137224435806,
+        "complaint": 0.5314584970474243,
+        "sales": 0.008737710304558277,
+        "general_question": 0.019693918526172638,
+        "other": 0.04636196047067642
+      },
+      "seconds": 3.696827,
+      "max_pair_tokens": 207
+    },
+    "complaint_refund.txt": {
+      "category": "complaint",
+      "category_scores": {
+        "meeting": 0.007706154603511095,
+        "support": 0.06579434126615524,
+        "feedback": 0.03598612919449806,
+        "complaint": 0.828804612159729,
+        "sales": 0.01130285020917654,
+        "general_question": 0.005681530572474003,
+        "other": 0.04472436383366585
+      },
+      "seconds": 4.527929,
+      "max_pair_tokens": 232
+    },
+    "conflicting_dates.txt": {
+      "category": "meeting",
+      "category_scores": {
+        "meeting": 0.5460121631622314,
+        "support": 0.08727285265922546,
+        "feedback": 0.030674902722239494,
+        "complaint": 0.037562206387519836,
+        "sales": 0.03371981903910637,
+        "general_question": 0.03912360593676567,
+        "other": 0.22563451528549194
+      },
+      "seconds": 1.631803,
+      "max_pair_tokens": 84
+    },
+    "demo_meeting.txt": {
+      "category": "meeting",
+      "category_scores": {
+        "meeting": 0.3403312563896179,
+        "support": 0.06646513938903809,
+        "feedback": 0.24464327096939087,
+        "complaint": 0.055676307529211044,
+        "sales": 0.05588814616203308,
+        "general_question": 0.017654355615377426,
+        "other": 0.21934154629707336
+      },
+      "seconds": 1.866007,
+      "max_pair_tokens": 88
+    },
+    "demo_support.txt": {
+      "category": "support",
+      "category_scores": {
+        "meeting": 0.015941346064209938,
+        "support": 0.6430730223655701,
+        "feedback": 0.07304078340530396,
+        "complaint": 0.10820634663105011,
+        "sales": 0.022098980844020844,
+        "general_question": 0.041985027492046356,
+        "other": 0.09565448760986328
+      },
+      "seconds": 1.764005,
+      "max_pair_tokens": 81
+    },
+    "demo_unclear_request.txt": {
+      "category": "other",
+      "category_scores": {
+        "meeting": 0.08433444797992706,
+        "support": 0.2479686737060547,
+        "feedback": 0.058349255472421646,
+        "complaint": 0.03545963391661644,
+        "sales": 0.03760887309908867,
+        "general_question": 0.06256454437971115,
+        "other": 0.47371459007263184
+      },
+      "seconds": 1.714737,
+      "max_pair_tokens": 79
+    },
+    "english_request.txt": {
+      "category": "support",
+      "category_scores": {
+        "meeting": 0.029092269018292427,
+        "support": 0.601855456829071,
+        "feedback": 0.02955039218068123,
+        "complaint": 0.024605466052889824,
+        "sales": 0.03944098576903343,
+        "general_question": 0.026969417929649353,
+        "other": 0.24848602712154388
+      },
+      "seconds": 1.706481,
+      "max_pair_tokens": 86
+    },
+    "feedback_mixed.txt": {
+      "category": "feedback",
+      "category_scores": {
+        "meeting": 0.00575978122651577,
+        "support": 0.021928245201706886,
+        "feedback": 0.7420001029968262,
+        "complaint": 0.07681453227996826,
+        "sales": 0.005934698507189751,
+        "general_question": 0.009429150260984898,
+        "other": 0.13813354074954987
+      },
+      "seconds": 4.839714,
+      "max_pair_tokens": 226
+    },
+    "feedback_positive.txt": {
+      "category": "feedback",
+      "category_scores": {
+        "meeting": 0.012582012452185154,
+        "support": 0.015265235677361488,
+        "feedback": 0.8361301422119141,
+        "complaint": 0.003708408446982503,
+        "sales": 0.006354284938424826,
+        "general_question": 0.006849187891930342,
+        "other": 0.11911065131425858
+      },
+      "seconds": 5.257436,
+      "max_pair_tokens": 233
+    },
+    "feedback_suggestion.txt": {
+      "category": "feedback",
+      "category_scores": {
+        "meeting": 0.056398771703243256,
+        "support": 0.07717912644147873,
+        "feedback": 0.6564401388168335,
+        "complaint": 0.035944659262895584,
+        "sales": 0.019354067742824554,
+        "general_question": 0.05706145986914635,
+        "other": 0.09762172400951385
+      },
+      "seconds": 10.269305,
+      "max_pair_tokens": 225
+    },
+    "general_education.txt": {
+      "category": "general_question",
+      "category_scores": {
+        "meeting": 0.0391295850276947,
+        "support": 0.09816186130046844,
+        "feedback": 0.040565017610788345,
+        "complaint": 0.023367086425423622,
+        "sales": 0.08939839899539948,
+        "general_question": 0.4815220534801483,
+        "other": 0.22785605490207672
+      },
+      "seconds": 12.097762,
+      "max_pair_tokens": 184
+    },
+    "general_personal.txt": {
+      "category": "other",
+      "category_scores": {
+        "meeting": 0.10470575839281082,
+        "support": 0.15416282415390015,
+        "feedback": 0.05305048078298569,
+        "complaint": 0.028097625821828842,
+        "sales": 0.06835547834634781,
+        "general_question": 0.22271987795829773,
+        "other": 0.36890801787376404
+      },
+      "seconds": 6.36084,
+      "max_pair_tokens": 231
+    },
+    "mixed_language.txt": {
+      "category": "support",
+      "category_scores": {
+        "meeting": 0.00990281067788601,
+        "support": 0.5915602445602417,
+        "feedback": 0.07542295008897781,
+        "complaint": 0.02659311145544052,
+        "sales": 0.009221376851201057,
+        "general_question": 0.013655470684170723,
+        "other": 0.27364403009414673
+      },
+      "seconds": 2.269364,
+      "max_pair_tokens": 95
+    },
+    "multiple_intents.txt": {
+      "category": "complaint",
+      "category_scores": {
+        "meeting": 0.0048757279291749,
+        "support": 0.025346383452415466,
+        "feedback": 0.32383158802986145,
+        "complaint": 0.6188992857933044,
+        "sales": 0.004065625835210085,
+        "general_question": 0.015478761866688728,
+        "other": 0.00750259542837739
+      },
+      "seconds": 4.95807,
+      "max_pair_tokens": 211
+    },
+    "my_meeting.txt": {
+      "category": "meeting",
+      "category_scores": {
+        "meeting": 0.7255556583404541,
+        "support": 0.0742572546005249,
+        "feedback": 0.0350535549223423,
+        "complaint": 0.019684553146362305,
+        "sales": 0.02634103037416935,
+        "general_question": 0.018584325909614563,
+        "other": 0.1005236953496933
+      },
+      "seconds": 3.934569,
+      "max_pair_tokens": 171
+    },
+    "my_support.txt": {
+      "category": "support",
+      "category_scores": {
+        "meeting": 0.06626518815755844,
+        "support": 0.44966453313827515,
+        "feedback": 0.07449030131101608,
+        "complaint": 0.09900965541601181,
+        "sales": 0.07465101778507233,
+        "general_question": 0.035844601690769196,
+        "other": 0.2000747174024582
+      },
+      "seconds": 5.211237,
+      "max_pair_tokens": 167
+    },
+    "my_unclear.txt": {
+      "category": "support",
+      "category_scores": {
+        "meeting": 0.018494391813874245,
+        "support": 0.6882904171943665,
+        "feedback": 0.03408432751893997,
+        "complaint": 0.047160886228084564,
+        "sales": 0.013871822506189346,
+        "general_question": 0.04702208191156387,
+        "other": 0.15107613801956177
+      },
+      "seconds": 4.703649,
+      "max_pair_tokens": 152
+    },
+    "one_fact.txt": {
+      "category": "other",
+      "category_scores": {
+        "meeting": 0.1506357043981552,
+        "support": 0.09944924712181091,
+        "feedback": 0.11995454877614975,
+        "complaint": 0.17185288667678833,
+        "sales": 0.0985478088259697,
+        "general_question": 0.11515878140926361,
+        "other": 0.24440103769302368
+      },
+      "seconds": 1.016243,
+      "max_pair_tokens": 32
+    },
+    "sales_business.txt": {
+      "category": "sales",
+      "category_scores": {
+        "meeting": 0.03893103823065758,
+        "support": 0.06573067605495453,
+        "feedback": 0.020365038886666298,
+        "complaint": 0.010054181329905987,
+        "sales": 0.5650984048843384,
+        "general_question": 0.02196783944964409,
+        "other": 0.2778528332710266
+      },
+      "seconds": 6.709043,
+      "max_pair_tokens": 205
+    },
+    "sales_selection.txt": {
+      "category": "other",
+      "category_scores": {
+        "meeting": 0.04504949972033501,
+        "support": 0.03921947628259659,
+        "feedback": 0.03154837340116501,
+        "complaint": 0.01370307058095932,
+        "sales": 0.3774876296520233,
+        "general_question": 0.0984196811914444,
+        "other": 0.39457234740257263
+      },
+      "seconds": 6.907241,
+      "max_pair_tokens": 213
+    }
+  },
+  "category_hypotheses": {
+    "meeting": "This document describes a meeting, the decisions made or the action items agreed upon by the participants.",
+    "support": "The author reports a technical problem or needs help with access or the status of a request.",
+    "feedback": "The author shares their experience with a product or service and evaluates it or suggests an improvement.",
+    "complaint": "The author complains about poor service, a broken promise or a failure to deliver what they paid for.",
+    "sales": "The author is considering a purchase and asks about products, pricing plans or terms of sale.",
+    "general_question": "The author asks for an explanation of a general topic or advice on a personal matter.",
+    "other": "This is an announcement or a writing task unrelated to the other topics."
+  },
+  "peak_rss_mib": 3408.48,
+  "truncated_documents": 0
+}
