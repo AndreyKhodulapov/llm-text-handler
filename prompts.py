@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+from routing import select_instructions
+from schemas import ClassificationResult
+
 SYSTEM_PROMPT = """Обработай пользовательский текст. Верни только JSON-объект:
 {"summary": "краткое резюме", "key_points": ["мысль 1", "мысль 2", "мысль 3"], "helpful_response": "короткий полезный ответ"}
 Пиши на языке исходного текста и не выдумывай факты.
@@ -76,3 +79,25 @@ PROMPTS = {
     "v2": SEMANTIC,
     "v3": PRIORITIZED,
 }
+
+_ROUTING_TEMPLATE = """Follow these additional instructions for "helpful_response".
+
+{category_instructions}
+
+{sentiment_instructions}
+
+Preserve the user's explicit request and all relevant facts.
+If the user asks for a draft, write it in "helpful_response"."""
+
+
+def build_v2_routed(classification: ClassificationResult) -> Prompt:
+    """Build a document-specific V2 prompt from the local classification."""
+    instructions = select_instructions(classification)
+    guidance = _ROUTING_TEMPLATE.format(
+        category_instructions=instructions.category_instructions,
+        sentiment_instructions=instructions.sentiment_instructions,
+    )
+    return Prompt(
+        system_prompt=SEMANTIC.system_prompt + "\n\n" + guidance,
+        user_template=SEMANTIC.user_template,
+    )
