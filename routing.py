@@ -1,6 +1,9 @@
 from dataclasses import dataclass
+from typing import Literal
 
 from schemas import Category, ClassificationResult, Sentiment
+
+InstructionLanguage = Literal["en", "ru"]
 
 
 CATEGORY_INSTRUCTIONS: dict[Category, str] = {
@@ -41,6 +44,43 @@ SENTIMENT_INSTRUCTIONS: dict[Sentiment, str] = {
     "negative": "Acknowledge the inconvenience the user describes without downplaying their concerns.",
 }
 
+CATEGORY_INSTRUCTIONS_RU: dict[Category, str] = {
+    "meeting": (
+        "Сохрани принятые решения, ответственных за каждую задачу и сроки. "
+        "Отличай предварительные планы от подтверждённых обязательств."
+    ),
+    "support": (
+        "Учти, что пользователь уже пробовал и с каким результатом. "
+        "Если он просит помочь устранить неполадку, предложи следующий шаг, который он может выполнить. "
+        "Не обещай проверить его почту или изменить статус заявки."
+    ),
+    "feedback": (
+        "Отрази конкретные достоинства, недостатки и предложения по улучшению, которые упомянул пользователь. "
+        "Если в отзыве есть и похвала, и критика, сохрани обе оценки."
+    ),
+    "complaint": (
+        "Признай проблему и её последствия. Учти, какого решения добивается пользователь. "
+        "Если уместно, предложи практический способ добиться этого решения, не обещая результата."
+    ),
+    "sales": (
+        "При выборе рекомендации учитывай требования и бюджет пользователя. "
+        "Укажи, каких данных не хватает для выбора. Не выдумывай цены, скидки или условия."
+    ),
+    "general_question": (
+        "Ответь на вопрос прямо. Учитывай ситуацию пользователя и уровень его знаний."
+    ),
+    "other": (
+        "Выполни явную просьбу пользователя и сохрани важные для неё детали и ограничения. "
+        "Если просьбы нет, передай основную информацию, не придумывая задачу."
+    ),
+}
+
+SENTIMENT_INSTRUCTIONS_RU: dict[Sentiment, str] = {
+    "positive": "Отметь, что понравилось пользователю, не преувеличивая его похвалу.",
+    "neutral": "Пиши спокойно и по существу, сразу переходи к делу.",
+    "negative": "Признай описанные пользователем неудобства, не преуменьшая его опасений.",
+}
+
 EXAMPLE_BY_ROUTE = {
     ("meeting", "neutral"): "meeting",
     ("support", "neutral"): "support",
@@ -57,8 +97,16 @@ class RouteInstructions:
     sentiment_instructions: str
 
 
-def select_instructions(classification: ClassificationResult) -> RouteInstructions:
+def select_instructions(
+    classification: ClassificationResult, *, instruction_language: InstructionLanguage = "en"
+) -> RouteInstructions:
+    if instruction_language == "ru":
+        categories, sentiments = CATEGORY_INSTRUCTIONS_RU, SENTIMENT_INSTRUCTIONS_RU
+    elif instruction_language == "en":
+        categories, sentiments = CATEGORY_INSTRUCTIONS, SENTIMENT_INSTRUCTIONS
+    else:
+        raise ValueError(f"Неизвестный язык инструкций: {instruction_language}")
     return RouteInstructions(
-        category_instructions=CATEGORY_INSTRUCTIONS[classification.category],
-        sentiment_instructions=SENTIMENT_INSTRUCTIONS[classification.sentiment],
+        category_instructions=categories[classification.category],
+        sentiment_instructions=sentiments[classification.sentiment],
     )

@@ -12,8 +12,9 @@ from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
 from classifier import DocumentClassifier
-from pipeline import build_pipeline, process_text
+from pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline, process_text
 from prompts import EXAMPLES, PROMPTS
+from routing import InstructionLanguage
 from run_store import RunStore
 from settings import LLMSettings
 from state import PipelineState
@@ -29,8 +30,16 @@ def _write_report(output: Path, report: dict) -> None:
     temporary.replace(output)
 
 
-def run_local_graph(paths: list[Path], settings: LLMSettings, *, record: bool) -> int:
-    graph = build_pipeline(DocumentClassifier.load(), settings.create_client)
+def run_local_graph(
+    paths: list[Path],
+    settings: LLMSettings,
+    *,
+    record: bool,
+    instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
+) -> int:
+    graph = build_pipeline(
+        DocumentClassifier.load(), settings.create_client, instruction_language=instruction_language
+    )
     store = RunStore()
     results = []
     attempts = []
@@ -44,6 +53,7 @@ def run_local_graph(paths: list[Path], settings: LLMSettings, *, record: bool) -
             "reasoning_effort": settings.reasoning_effort,
             "generation": settings.generation,
             "started_at": started.isoformat(), "version": "v2_routed",
+            "instruction_language": instruction_language,
             "examples_sha256": sha256(EXAMPLES.read_bytes()).hexdigest(),
             "attempts": attempts, "results": results,
         }

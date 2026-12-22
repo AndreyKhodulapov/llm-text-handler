@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from classification_pipeline import render_prompt
 from classifier import DocumentClassifier
 from extraction import extract_meaning
-from routing import select_example
+from routing import InstructionLanguage, select_example
 from schemas import StructuredTextResult, format_validation_error
 from self_check import check_result
 from state import GenerationClient, PipelineState
@@ -27,14 +27,17 @@ def classify(state: PipelineState, *, classifier: DocumentClassifier) -> None:
     state.step_metadata = labels.model_dump()
 
 
-def build(state: PipelineState) -> None:
+def build(state: PipelineState, *, instruction_language: InstructionLanguage) -> None:
     if state.extracted is None or state.classification is None:
         raise ValueError("Для промпта нужны исходный текст и метки.")
     state.example_key = select_example(state.classification)
     state.prepared_prompt = render_prompt(
-        state.extracted.text, state.classification, example_key=state.example_key
+        state.extracted.text,
+        state.classification,
+        example_key=state.example_key,
+        instruction_language=instruction_language,
     )
-    state.step_metadata = {"example_key": state.example_key}
+    state.step_metadata = {"example_key": state.example_key, "instruction_language": instruction_language}
     state.step_result = f"v2_routed, example={state.example_key or '—'}"
 
 

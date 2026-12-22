@@ -9,20 +9,26 @@ from classifier import DocumentClassifier
 from graph import END, START, PipelineGraph
 from llm_client import LLMClient
 from prompts import PROMPTS, Prompt
+from routing import InstructionLanguage
 from schemas import LegacyTextResult, format_validation_error
 from state import GenerationClient, PipelineState
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_INSTRUCTION_LANGUAGE: InstructionLanguage = "ru"
+
 
 def build_pipeline(
-    classifier: DocumentClassifier, client_factory: Callable[[], GenerationClient]
+    classifier: DocumentClassifier,
+    client_factory: Callable[[], GenerationClient],
+    *,
+    instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
 ) -> PipelineGraph[PipelineState]:
     """Share the graph and classifier. Each run owns its state and generation client."""
     graph = PipelineGraph[PipelineState]()
     graph.add_node("extract", nodes.extract)
     graph.add_node("classify", partial(nodes.classify, classifier=classifier))
-    graph.add_node("build", nodes.build)
+    graph.add_node("build", partial(nodes.build, instruction_language=instruction_language))
     graph.add_node("generate", partial(nodes.generate, client_factory=client_factory))
     graph.add_node("validate", nodes.validate)
     graph.add_node("self_check", nodes.self_check)
