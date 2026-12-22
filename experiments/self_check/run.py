@@ -48,6 +48,8 @@ class Row:
     switched: bool
     scores: Scores
     has_example: bool | None
+    source: str
+    answer: str
 
 
 def load(graph):
@@ -74,7 +76,7 @@ def load(graph):
             expected = "en" if doc == "english_request" else "ru"
             has_example = "Пример входа" in record["prepared"]["system_prompt"] if graph else None
             yield Row(report, doc, note["label"], note["language"] != expected,
-                      measure(source, answer), has_example)
+                      measure(source, answer), has_example, source, answer)
 
 
 @dataclass(frozen=True)
@@ -185,8 +187,8 @@ def cross_validate(rows):
         print(*thresholds)
 
 
-def probes(rules):
-    pairs = [
+def probe_pairs():
+    return [
         ("процент", "Скачано 70%", "Скачано 7:0%"),
         ("диапазон", "Цена выросла на 12–15%", "Цена выросла на 12-1:5%"),
         ("разряды", "Бюджет 1 500 рублей", "Бюджет 1500 рублей"),
@@ -202,8 +204,11 @@ def probes(rules):
         ("нет слов в ответе", "Готово 70%", "70%"),
         ("нет слов в исходнике", "70%", "Готово 70%"),
     ]
+
+
+def probes(rules):
     print("Искусственные пары", *(rule.variant for rule in rules))
-    for name, source, answer in pairs:
+    for name, source, answer in probe_pairs():
         scores = measure(source, answer)
         print(name, scores, *(rule.decide(scores) for rule in rules))
 
