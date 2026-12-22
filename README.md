@@ -4,6 +4,7 @@
 
 - [classify.py](classify.py) локально определяет категорию, тональность и основное намерение автора и собирает промпт для LLM.
 - [main.py](main.py) отправляет каждый непустой документ в OpenAI-совместимый API и возвращает резюме, три ключевые мысли и короткий ответ на языке исходного текста.
+- [main.py --graph](pipeline.py) обрабатывает документы локально через шесть узлов. Классификатор выбирает маршрут промпта, Qwen3 генерирует ответ, Python проверяет структуру и сравнивает числа и леммы.
 
 ## Установка
 
@@ -31,7 +32,45 @@ HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; Docum
 HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
-`classify.py` вызывает `DocumentClassifier.load()` один раз перед обработкой файлов. Импорт `classifier` не загружает модели.
+`classify.py` и `main.py --graph` вызывают `DocumentClassifier.load()` один раз перед обработкой файлов. Импорт `classifier` не загружает модели.
+
+## Локальный граф
+
+Запусти Ollama и при необходимости скачай модель командой `ollama pull qwen3:4b`. В корне проекта выполни `cp -n .env.example .env`. В файле `.env` замени настройки подключения и проверь параметры генерации
+
+```dotenv
+LLM_API_KEY=ollama
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=qwen3:4b
+LLM_REASONING_EFFORT=none
+LLM_TEMPERATURE=0
+LLM_SEED=42
+LLM_MAX_TOKENS=1024
+```
+
+После загрузки обеих моделей классификации запусти граф для одного документа
+
+```sh
+HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/demo_meeting.txt
+```
+
+Можно передать каталог с файлами `.txt`. Оба режима читают [настройки подключения](settings.py) из `.env`. Переменные окружения имеют приоритет. Для `--graph` разрешён только локальный адрес. Значение `ollama` служит заглушкой для OpenAI SDK. Внешний ключ не нужен.
+
+Параметры `LLM_TEMPERATURE`, `LLM_SEED` и `LLM_MAX_TOKENS` применяются только к графу. [Клиент](llm_client.py) получает JSON целиком за один запрос (`response_format=json_object`, `stream=false`). Граф всегда собирает `v2_routed`. Переменная `PROMPT_VERSION` выбирает промпт для запуска без `--graph`.
+
+[Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](experiments/routing/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` выполняется один запрос. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
+
+В stdout попадает массив успешных результатов с полями `summary`, `category`, `sentiment`, `key_points` и `final_answer`. В stderr видны узлы, время, результаты и причина остановки. Пример сокращённой истории для `demo_meeting.txt`
+
+```text
+extract → classify (meeting / neutral) → build (example=meeting)
+generate (calls=1) → validate → self_check (REVIEW) → END
+stop_reason=completed
+```
+
+[Самопроверка](self_check.py) сравнивает исходник с резюме и тремя ключевыми пунктами. Советы из `final_answer` в сравнение не входят. Пока пороги не откалиброваны, частичное совпадение лемм даёт `REVIEW`. Новые числа или отсутствие пересечения двух непустых множеств лемм дают `REJECT`. При пропусках чисел или нехватке лемм требуется `REVIEW`. Совпадение обоих множеств при наличии лемм даёт `PASS`. Все решения диагностические. Граф сохраняет ответ без изменений и не повторяет генерацию.
+
+`--record local` обновляет `experiments/local/graph_<UTC>.json` после каждого файла. В отчёте есть полные сообщения, сырой ответ и история с оценками классификации, расходом токенов и метриками самопроверки. Храни его локально. [Результаты прогона на десяти документах](experiments/graph/results.md).
 
 ## Локальная подготовка промптов
 

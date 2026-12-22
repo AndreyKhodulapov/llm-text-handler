@@ -7,13 +7,14 @@ from uuid import UUID, uuid4
 from extraction import ExtractedMeaning
 from graph import StepTrace, StopReason
 from schemas import ClassificationResult, PreparedPrompt, StructuredTextResult
+from self_check import SelfCheckResult
 
 type RunStatus = Literal["running", "succeeded", "failed"]
 
 
 class GenerationClient(Protocol):
     metadata: dict[str, object]
-    usage: dict[str, int] | None
+    usage: dict[str, int | None] | None
 
     def complete(self, system_prompt: str, user_prompt: str, /) -> str: ...
 
@@ -41,6 +42,8 @@ class PipelineState:
     example_key: str | None = None
     raw_response: str | None = None
     result: StructuredTextResult | None = None
+    self_check: SelfCheckResult | None = None
+    generation_calls: int = 0
     _client: GenerationClient | None = field(default=None, init=False, repr=False)
 
     def complete(
@@ -53,10 +56,12 @@ class PipelineState:
         """Create the client on first use and capture details even on failure."""
         if self._client is None:
             self._client = client_factory()
+        self.generation_calls += 1
         try:
             return self._client.complete(system_prompt, user_prompt)
         finally:
             self.step_metadata.update(self._client.metadata)
+            self.step_metadata["calls"] = self.generation_calls
             if self._client.usage is not None:
                 self.step_metadata["usage"] = self._client.usage
 

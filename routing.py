@@ -41,6 +41,15 @@ SENTIMENT_INSTRUCTIONS: dict[Sentiment, str] = {
     "negative": "Acknowledge the inconvenience the user describes without downplaying their concerns.",
 }
 
+EXAMPLE_BY_ROUTE = {
+    ("meeting", "neutral"): "meeting",
+    ("support", "neutral"): "support",
+}
+
+
+def select_example(classification: ClassificationResult) -> str | None:
+    return EXAMPLE_BY_ROUTE.get((classification.category, classification.sentiment))
+
 
 @dataclass(frozen=True)
 class RouteInstructions:

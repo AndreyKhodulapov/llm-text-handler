@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyPoints = Annotated[list[NonEmptyText], Field(min_length=3, max_length=3)]
@@ -43,9 +43,53 @@ class TextResult(BaseSchema):
     helpful_response: NonEmptyText
 
 
-class StructuredTextResult(BaseSchema):
+class LegacyTextResult(BaseSchema):
     summary: NonEmptyText
     category: Category | None = None
     sentiment: Sentiment | None = None
     key_points: KeyPoints
     final_answer: NonEmptyText = Field(validation_alias=AliasChoices("final_answer", "helpful_response"))
+
+
+class StructuredTextResult(BaseSchema):
+    summary: NonEmptyText
+    category: Category
+    sentiment: Sentiment
+    key_points: KeyPoints
+    final_answer: NonEmptyText
+
+    @classmethod
+    def from_response(cls, response: str, labels: ClassificationResult) -> "StructuredTextResult":
+        text = TextResult.model_validate_json(response)
+        return cls(
+            summary=text.summary,
+            category=labels.category,
+            sentiment=labels.sentiment,
+            key_points=text.key_points,
+            final_answer=text.helpful_response,
+        )
+
+
+_VALIDATION_MESSAGES = {
+    "json_invalid": "Модель вернула невалидный JSON",
+    "model_type": "Ожидался JSON-объект",
+    "missing": "Отсутствует обязательное поле",
+    "string_type": "Ожидалась строка",
+    "list_type": "Ожидался массив",
+    "string_too_short": "Строка не должна быть пустой",
+    "too_short": "Слишком мало элементов",
+    "too_long": "Слишком много элементов",
+    "literal_error": "Недопустимое значение поля",
+    "extra_forbidden": "Неизвестное поле",
+}
+
+
+def format_validation_error(exc: ValidationError) -> str:
+    messages = []
+    for error in exc.errors(include_input=False, include_url=False):
+        field = ".".join(map(str, error["loc"]))
+        message = _VALIDATION_MESSAGES.get(error["type"], error["msg"])
+        if field == "key_points" and error["type"] in {"too_short", "too_long"}:
+            message = "Ожидалось ровно три элемента"
+        messages.append(f"{field}: {message}" if field else message)
+    return ". ".join(messages)

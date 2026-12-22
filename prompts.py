@@ -1,7 +1,27 @@
+import json
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 from routing import select_instructions
-from schemas import ClassificationResult
+from schemas import ClassificationResult, TextResult
+
+EXAMPLES = Path(__file__).resolve().parent / "experiments/routing/examples.json"
+
+
+def example_block(example: dict) -> str:
+    answer = TextResult.model_validate(example["output"])
+    fields = (answer.summary, *answer.key_points, answer.helpful_response)
+    if any(len(s.split()) > n for s, n in zip(fields, (40, 20, 20, 20, 60))):
+        raise ValueError("Example exceeds V2 word limits")
+    return f'\n\nПример входа\n{example["input"]}\n\nПример ответа\n{answer.model_dump_json()}'
+
+
+@cache
+def example_for(key: str) -> str:
+    examples = json.loads(EXAMPLES.read_text(encoding="utf-8"))
+    return example_block(examples[key])
+
 
 SYSTEM_PROMPT = """Обработай пользовательский текст. Верни только JSON-объект:
 {"summary": "краткое резюме", "key_points": ["мысль 1", "мысль 2", "мысль 3"], "helpful_response": "короткий полезный ответ"}

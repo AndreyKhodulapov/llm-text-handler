@@ -1,46 +1,50 @@
 import logging
+from collections.abc import Callable
+from functools import partial
 
 from pydantic import ValidationError
 
+import nodes
+from classifier import DocumentClassifier
+from graph import END, START, PipelineGraph
 from llm_client import LLMClient
 from prompts import PROMPTS, Prompt
-from schemas import StructuredTextResult
+from schemas import LegacyTextResult, format_validation_error
+from state import GenerationClient, PipelineState
 
 logger = logging.getLogger(__name__)
 
-_VALIDATION_MESSAGES = {
-    "json_invalid": "Модель вернула невалидный JSON",
-    "model_type": "Ожидался JSON-объект",
-    "missing": "Отсутствует обязательное поле",
-    "string_type": "Ожидалась строка",
-    "list_type": "Ожидался массив",
-    "string_too_short": "Строка не должна быть пустой",
-    "too_short": "Слишком мало элементов",
-    "too_long": "Слишком много элементов",
-    "literal_error": "Недопустимое значение поля",
-    "extra_forbidden": "Неизвестное поле",
-}
+
+def build_pipeline(
+    classifier: DocumentClassifier, client_factory: Callable[[], GenerationClient]
+) -> PipelineGraph[PipelineState]:
+    """Share the graph and classifier. Each run owns its state and generation client."""
+    graph = PipelineGraph[PipelineState]()
+    graph.add_node("extract", nodes.extract)
+    graph.add_node("classify", partial(nodes.classify, classifier=classifier))
+    graph.add_node("build", nodes.build)
+    graph.add_node("generate", partial(nodes.generate, client_factory=client_factory))
+    graph.add_node("validate", nodes.validate)
+    graph.add_node("self_check", nodes.self_check)
+
+    graph.add_edge(START, "extract")
+    graph.add_edge("extract", "classify")
+    graph.add_edge("classify", "build")
+    graph.add_edge("build", "generate")
+    graph.add_edge("generate", "validate")
+    graph.add_edge("validate", "self_check")
+    graph.add_edge("self_check", END)
+    return graph
 
 
-def _format_validation_error(exc: ValidationError) -> str:
-    messages = []
-    for error in exc.errors(include_input=False, include_url=False):
-        field = ".".join(map(str, error["loc"]))
-        message = _VALIDATION_MESSAGES.get(error["type"], error["msg"])
-        if field == "key_points" and error["type"] in {"too_short", "too_long"}:
-            message = "Ожидалось ровно три элемента"
-        messages.append(f"{field}: {message}" if field else message)
-    return ". ".join(messages)
-
-
-def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> StructuredTextResult:
+def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> LegacyTextResult:
     text = text.strip()
     if not text:
         raise ValueError("Входной текст пуст.")
 
     response = client.complete(prompt.system_prompt, prompt.render(text))
     try:
-        return StructuredTextResult.model_validate_json(response)
+        return LegacyTextResult.model_validate_json(response)
     except ValidationError as exc:
         logger.debug("Ответ LLM: %r", response)
-        raise ValueError(_format_validation_error(exc)) from exc
+        raise ValueError(format_validation_error(exc)) from exc
