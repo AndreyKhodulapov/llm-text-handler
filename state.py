@@ -6,8 +6,7 @@ from uuid import UUID, uuid4
 
 from extraction import ExtractedMeaning
 from graph import StepTrace, StopReason
-from schemas import ClassificationResult, PreparedPrompt, StructuredTextResult
-from self_check import SelfCheckResult
+from schemas import ClassificationResult, JudgeResult, PreparedPrompt, StructuredTextResult
 
 type RunStatus = Literal["running", "succeeded", "failed"]
 
@@ -42,9 +41,9 @@ class PipelineState:
     example_key: str | None = None
     raw_response: str | None = None
     result: StructuredTextResult | None = None
-    self_check: SelfCheckResult | None = None
+    self_check: JudgeResult | None = None
     generation_calls: int = 0
-    _client: GenerationClient | None = field(default=None, init=False, repr=False)
+    judge_calls: int = 0
 
     def complete(
         self,
@@ -52,18 +51,23 @@ class PipelineState:
         user_prompt: str,
         *,
         client_factory: Callable[[], GenerationClient],
+        role: Literal["generator", "judge"],
     ) -> str:
-        """Create the client on first use and capture details even on failure."""
-        if self._client is None:
-            self._client = client_factory()
-        self.generation_calls += 1
+        """Each operation owns its client and records even unsuccessful calls."""
+        client = client_factory()
+        if role == "judge":
+            self.judge_calls += 1
+            calls = self.judge_calls
+        else:
+            self.generation_calls += 1
+            calls = self.generation_calls
         try:
-            return self._client.complete(system_prompt, user_prompt)
+            return client.complete(system_prompt, user_prompt)
         finally:
-            self.step_metadata.update(self._client.metadata)
-            self.step_metadata["calls"] = self.generation_calls
-            if self._client.usage is not None:
-                self.step_metadata["usage"] = self._client.usage
+            self.step_metadata.update(client.metadata)
+            self.step_metadata["calls"] = calls
+            if client.usage is not None:
+                self.step_metadata["usage"] = client.usage
 
 
 @dataclass(frozen=True)

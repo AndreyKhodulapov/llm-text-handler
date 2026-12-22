@@ -23,15 +23,18 @@ def build_pipeline(
     client_factory: Callable[[], GenerationClient],
     *,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
+    judge_client_factory: Callable[[], GenerationClient] | None = None,
 ) -> PipelineGraph[PipelineState]:
-    """Share the graph and classifier. Each run owns its state and generation client."""
+    """Share the graph and classifier. Each run owns its state and clients."""
+    if judge_client_factory is None:
+        judge_client_factory = client_factory
     graph = PipelineGraph[PipelineState]()
     graph.add_node("extract", nodes.extract)
     graph.add_node("classify", partial(nodes.classify, classifier=classifier))
     graph.add_node("build", partial(nodes.build, instruction_language=instruction_language))
     graph.add_node("generate", partial(nodes.generate, client_factory=client_factory))
     graph.add_node("validate", nodes.validate)
-    graph.add_node("self_check", nodes.self_check)
+    graph.add_node("self_check", partial(nodes.self_check, client_factory=judge_client_factory))
 
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "classify")

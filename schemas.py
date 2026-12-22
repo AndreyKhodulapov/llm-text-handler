@@ -1,6 +1,6 @@
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyPoints = Annotated[list[NonEmptyText], Field(min_length=3, max_length=3)]
@@ -68,6 +68,17 @@ class StructuredTextResult(BaseSchema):
             key_points=text.key_points,
             final_answer=text.helpful_response,
         )
+
+
+class JudgeResult(BaseSchema):
+    verdict: Literal["PASS", "FAIL"]
+    issues: list[NonEmptyText]
+
+    @model_validator(mode="after")
+    def validate_issues(self) -> Self:
+        if (self.verdict == "FAIL") != bool(self.issues):
+            raise ValueError("Для FAIL нужны замечания, для PASS список должен быть пустым.")
+        return self
 
 
 _VALIDATION_MESSAGES = {

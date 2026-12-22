@@ -64,7 +64,7 @@ def run_local_graph(
             text = read_document(path)
         except (OSError, UnicodeError) as exc:
             logger.error("%s: %s", path.name, exc)
-            attempts.append({"file": path.name, "error": str(exc), "calls": 0})
+            attempts.append({"file": path.name, "error": str(exc), "calls": 0, "judge_calls": 0})
         else:
             state = graph.run(PipelineState(text=text), on_update=store.save)
             for step in state.history:
@@ -78,7 +78,8 @@ def run_local_graph(
             if record:
                 attempts.append({
                     "file": path.name, "run_id": str(state.context.run_id),
-                    "calls": state.generation_calls, "stop_reason": state.stop_reason,
+                    "calls": state.generation_calls, "judge_calls": state.judge_calls,
+                    "stop_reason": state.stop_reason,
                     "history": [asdict(step) for step in state.history],
                     "prepared": state.prepared_prompt.model_dump() if state.prepared_prompt else None,
                     "raw_response": state.raw_response,
