@@ -36,9 +36,11 @@ def run_local_graph(
     *,
     record: bool,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
+    number_guidance: bool = False,
 ) -> int:
     graph = build_pipeline(
-        DocumentClassifier.load(), settings.create_client, instruction_language=instruction_language
+        DocumentClassifier.load(), settings.create_client,
+        instruction_language=instruction_language, number_guidance=number_guidance,
     )
     store = RunStore()
     results = []
@@ -54,6 +56,7 @@ def run_local_graph(
             "generation": settings.generation,
             "started_at": started.isoformat(), "version": "v2_routed",
             "instruction_language": instruction_language,
+            "number_guidance": number_guidance,
             "examples_sha256": sha256(EXAMPLES.read_bytes()).hexdigest(),
             "attempts": attempts, "results": results,
         }
@@ -104,6 +107,10 @@ def main() -> int:
     parser.add_argument("--record", choices=["api", "local"], help="Сохранить эксперимент в выбранный каталог")
     parser.add_argument("--skip", metavar="FILE", help="Пропустить один файл каталога по имени")
     parser.add_argument("--graph", action="store_true", help="Запустить граф с локальной моделью из .env")
+    parser.add_argument(
+        "--number-guidance", action="store_true",
+        help="Добавить в промпт генератора инструкцию о точности чисел (только с --graph)",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -126,6 +133,8 @@ def main() -> int:
 
     if args.graph and args.record == "api":
         parser.error("Для локального графа используйте --record local.")
+    if args.number_guidance and not args.graph:
+        parser.error("--number-guidance требует --graph.")
 
     load_dotenv(PROJECT_DIR / ".env")
     try:
@@ -135,7 +144,9 @@ def main() -> int:
 
     if args.graph:
         try:
-            return run_local_graph(paths, settings, record=bool(args.record))
+            return run_local_graph(
+                paths, settings, record=bool(args.record), number_guidance=args.number_guidance
+            )
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             logger.error("Не удалось запустить граф или сохранить отчёт: %s", exc)
             return 1
