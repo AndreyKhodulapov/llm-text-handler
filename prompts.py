@@ -11,9 +11,7 @@ EXAMPLES = Path(__file__).resolve().parent / "resources/examples.json"
 
 def example_block(example: dict) -> str:
     answer = TextResult.model_validate(example["output"])
-    fields = (answer.summary, *answer.key_points, answer.helpful_response)
-    if any(len(s.split()) > n for s, n in zip(fields, (40, 20, 20, 20, 60))):
-        raise ValueError("Example exceeds V2 word limits")
+    answer.check_v2_limits()
     return f'\n\nПример входа\n{example["input"]}\n\nПример ответа\n{answer.model_dump_json()}'
 
 

@@ -4,8 +4,8 @@ from threading import Barrier
 from unittest.mock import Mock, call
 
 import pytest
-from httpx import Request
-from openai import APITimeoutError
+from httpx import Request, Response
+from openai import APIStatusError, APITimeoutError
 
 from graph import END
 from pipeline import build_pipeline
@@ -99,6 +99,11 @@ def test_judge_path_publishes_only_accepted_candidate(
         assert state.self_check is None
     if error_kind:
         assert step.metadata["error_kind"] == error_kind
+        if error_kind == "judge_call":
+            assert step.metadata["retryable"] is True
+        if error_kind == "judge_format":
+            assert step.metadata["reason"] == "json_invalid"
+            assert "issues" not in step.metadata and "verdict" not in step.metadata
         assert step.next_node is None
         assert snapshot.current_node == "judge"
         assert snapshot.error == step.error
@@ -121,19 +126,22 @@ def test_judge_path_publishes_only_accepted_candidate(
         assert snapshot.error is None
 
 
-@pytest.mark.parametrize(("failure", "failed_node", "message"), [
-    ("invalid_json", "validate", "невалидный JSON"),
-    ("missing_field", "validate", "helpful_response"),
-    ("timeout", "generate", "APITimeoutError"),
+@pytest.mark.parametrize(("failure", "failed_node", "message", "reason"), [
+    ("invalid_json", "validate", "невалидный JSON", "json_invalid"),
+    ("missing_field", "validate", "helpful_response", "missing"),
+    ("word_limit", "validate", "summary: допустимо не более 40 слов, получено 41", "word_limit"),
+    ("timeout", "generate", "APITimeoutError", "APITimeoutError"),
 ])
 def test_generator_failure_ends_the_run_after_one_call(
-    failure, failed_node, message, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+    failure, failed_node, message, reason, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
     if failure == "timeout":
         response = APITimeoutError(request=Request("POST", "http://localhost:11434/v1"))
     elif failure == "missing_field":
         del generator_payload["helpful_response"]
         response = json.dumps(generator_payload)
+    elif failure == "word_limit":
+        response = json.dumps(generator_payload | {"summary": "слово " * 41})
     else:
         response = "Текст вместо JSON"
     generator = make_client(response)
@@ -155,21 +163,73 @@ def test_generator_failure_ends_the_run_after_one_call(
     assert step.next_node is None
     assert state.history[3].metadata["calls"] == 1
     assert message in step.error
+    assert step.metadata["reason"] == reason
+    if failure == "timeout":
+        assert step.metadata["error_kind"] == "generator_call"
+        assert step.metadata["retryable"] is True
+    else:
+        assert step.metadata["error_kind"] == "generator_format"
+        assert "retryable" not in step.metadata
+    if failure == "word_limit":
+        assert step.metadata == {
+            "error_kind": "generator_format", "reason": "word_limit", "field": "summary", "limit": 40, "actual": 41,
+        }
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert (snapshot.status, snapshot.current_node, snapshot.result) == ("failed", failed_node, None)
+    assert snapshot.to_response().status == "PENDING"
+    assert snapshot.to_response().response is None
 
 
-def test_current_generation_accepts_summary_over_word_limit(
-    source_text, generator_payload, make_classifier, make_client, graph_threshold,
+@pytest.mark.parametrize("node", ["generate", "judge"])
+@pytest.mark.parametrize("status", [401, 503])
+def test_api_failure_records_retry_policy_without_repeating_call(
+    node, status, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
-    generator_payload["summary"] = " ".join(["слово"] * 41)
-    generator = make_client(json.dumps(generator_payload))
-    graph = build_pipeline(make_classifier(), lambda: generator)
+    response = Response(status, request=Request("POST", "http://localhost"))
+    error = APIStatusError("API error", response=response, body=None)
+    generator = make_client(error if node == "generate" else json.dumps(generator_payload))
+    judge = make_client(error)
+    classifier = make_classifier(scores=[0.4] * 4)
+    graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
+    store = RunStore()
+
+    state = graph.run(PipelineState(source_text), on_update=store.save)
+
+    step = state.history[-1]
+    assert step.node == node
+    assert step.metadata["error_kind"] == ("judge_call" if node == "judge" else "generator_call")
+    assert step.metadata["retryable"] is (status == 503)
+    assert step.metadata["status_code"] == status
+    assert state.stop_reason == "error"
+    assert (state.generation_calls, state.judge_calls) == (1, int(node == "judge"))
+    snapshot = store.get(state.context.run_id, state.context.user_id)
+    assert snapshot.status == "failed"
+    assert snapshot.to_response().status == "PENDING"
+    assert snapshot.to_response().response is None
+
+
+@pytest.mark.parametrize("node", ["classify", "generate", "self_check", "judge"])
+def test_execution_errors_are_not_response_defects_or_api_failures(
+    node, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+):
+    error = ValueError("unexpected execution error")
+    classifier = make_classifier(scores=[0.4] * 4)
+    if node == "classify":
+        classifier.classify.side_effect = error
+    elif node == "self_check":
+        classifier.entailment.side_effect = error
+    generator = make_client(error if node == "generate" else json.dumps(generator_payload))
+    judge = make_client(error)
+    graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
 
     state = graph.run(PipelineState(source_text))
 
-    assert state.stop_reason == "completed"
-    assert state.result.summary == generator_payload["summary"]
+    assert state.stop_reason == "error"
+    step = state.history[-1]
+    assert step.node == node
+    assert step.error == "ValueError: unexpected execution error"
+    assert "error_kind" not in step.metadata and "retryable" not in step.metadata
+    assert (state.generation_calls, state.judge_calls) == (int(node != "classify"), int(node == "judge"))
 
 
 def test_blank_document_stops_at_extract_before_model_calls(make_classifier, graph_threshold):

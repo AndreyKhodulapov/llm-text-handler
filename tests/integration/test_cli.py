@@ -72,6 +72,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     if mixed_batch:
         assert results[1]["message_for_user"] == "Ваш запрос в обработке"
         assert "invalid JSON" not in output + caplog.text
+        assert "generator_format reason=json_invalid" in caplog.text
     assert "stop_reason=completed" in caplog.text
     assert ("stop_reason=error" in caplog.text) is mixed_batch
     load_classifier.assert_called_once_with()
@@ -103,6 +104,87 @@ def test_graph_cli_reports_batch_results_in_file_order(
         assert failed["history"][-1]["node"] == "validate"
         assert failed["raw_response"] == "invalid JSON"
         assert failed["result"] is None
+
+
+@pytest.mark.parametrize("role", ["generator", "judge"])
+@pytest.mark.parametrize("reason", ["empty_response", "no_choices", "truncated_response"])
+def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
+    role, reason, graph_cli, make_completion, generator_payload, tmp_path, capsys, caplog,
+):
+    input_dir, _, _, sdk = graph_cli
+    (input_dir / "1.txt").write_text("Document 1.", encoding="utf-8")
+    bad = make_completion("  ", model=f"test-{role}")
+    if reason == "no_choices":
+        bad.choices = []
+    elif reason == "truncated_response":
+        bad.choices[0].finish_reason = "length"
+        bad.choices[0].message.content = "Private partial response"
+    create = sdk.return_value.chat.completions.create
+    create.side_effect = [make_completion(json.dumps(generator_payload)), bad] if role == "judge" else [bad]
+
+    assert main.main() == 1
+
+    output = capsys.readouterr().out
+    assert json.loads(output) == [
+        {"status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None},
+    ]
+    assert "Private partial response" not in output + caplog.text
+    assert f"{role}_format reason={reason}" in caplog.text
+    assert create.call_count == (2 if role == "judge" else 1)
+    (report_file,) = (tmp_path / "experiments/local").iterdir()
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    assert report["results"] == []
+    attempt, = report["attempts"]
+    assert attempt["stop_reason"] == "error"
+    step = attempt["history"][-1]
+    assert step["node"] == ("judge" if role == "judge" else "generate")
+    metadata = step["metadata"]
+    assert metadata["error_kind"] == f"{role}_format"
+    assert metadata["reason"] == reason
+    assert metadata["calls"] == 1
+    assert metadata["actual_model"] == f"test-{role}"
+    assert "issues" not in metadata and "verdict" not in metadata
+
+
+def test_graph_cli_logs_limits_without_echoing_model_data(
+    graph_cli, make_completion, generator_payload, capsys, caplog,
+):
+    input_dir, _, _, sdk = graph_cli
+    for name in ("1.txt", "2.txt"):
+        (input_dir / name).write_text("Private document.", encoding="utf-8")
+    sdk.return_value.chat.completions.create.side_effect = [
+        make_completion(json.dumps(generator_payload | {"summary": "PrivateSummary " * 41})),
+        make_completion(json.dumps(generator_payload | {"PrivateKey": "PrivateValue"})),
+    ]
+
+    assert main.main() == 1
+
+    output = capsys.readouterr().out
+    assert "generator_format reason=word_limit field=summary limit=40 actual=41" in caplog.text
+    assert "generator_format reason=extra_forbidden" in caplog.text
+    assert "Private" not in output + caplog.text
+    assert all(row["response"] is None for row in json.loads(output))
+
+
+def test_legacy_cli_skips_empty_completion_and_keeps_long_response(
+    graph_cli, monkeypatch, make_completion, generator_payload, capsys,
+):
+    input_dir, load_classifier, _, sdk = graph_cli
+    monkeypatch.setattr(sys, "argv", ["main.py", str(input_dir)])
+    monkeypatch.setenv("PROMPT_VERSION", "v2")
+    for name in ("1.txt", "2.txt"):
+        (input_dir / name).write_text("Document", encoding="utf-8")
+    summary = " ".join(["слово"] * 41)
+    create = sdk.return_value.chat.completions.create
+    create.side_effect = [make_completion(None), make_completion(json.dumps(generator_payload | {"summary": summary}))]
+
+    assert main.main() == 1
+
+    result, = json.loads(capsys.readouterr().out)
+    assert result["file"] == "2.txt"
+    assert result["summary"] == summary
+    assert create.call_count == 2
+    load_classifier.assert_not_called()
 
 
 def test_blank_documents_do_not_create_runs_or_load_models(graph_cli, monkeypatch, capsys):

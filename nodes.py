@@ -1,13 +1,12 @@
 from collections.abc import Callable
 from dataclasses import asdict
 
-from pydantic import ValidationError
-
 from classification_pipeline import render_prompt
 from classifier import DocumentClassifier
+from errors import ModelResponseError
 from extraction import extract_meaning
 from routing import InstructionLanguage, select_example
-from schemas import JudgeResult, StructuredTextResult, format_validation_error
+from schemas import JudgeResult, StructuredTextResult, parse_model_json
 from self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
 from state import GenerationClient, PipelineState
 
@@ -61,8 +60,9 @@ def validate(state: PipelineState) -> None:
         state.result = StructuredTextResult.from_response(
             state.raw_response, state.prepared_prompt.classification
         )
-    except ValidationError as exc:
-        raise ValueError(format_validation_error(exc)) from exc
+    except ModelResponseError as exc:
+        state.step_metadata.update(error_kind="generator_format", reason=exc.reason, **exc.details)
+        raise
     state.step_result = "Проверены пять полей"
 
 
@@ -90,18 +90,13 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
     if state.extracted is None or state.result is None:
         raise ValueError("Для Judge нужны исходный текст и результат.")
     payload = judge_input(state.extracted.text, state.result)
-    try:
-        response = state.complete(JUDGE_INSTRUCTIONS, payload, client_factory=client_factory, role="judge")
-    except Exception:
-        state.step_metadata["error_kind"] = "judge_call"
-        raise
-
+    response = state.complete(JUDGE_INSTRUCTIONS, payload, client_factory=client_factory, role="judge")
     state.step_metadata["raw_response"] = response
     try:
-        check = JudgeResult.model_validate_json(response)
-    except ValidationError as exc:
-        state.step_metadata["error_kind"] = "judge_format"
-        raise ValueError(format_validation_error(exc)) from exc
+        check = parse_model_json(JudgeResult, response)
+    except ModelResponseError as exc:
+        state.step_metadata.update(error_kind="judge_format", reason=exc.reason, **exc.details)
+        raise
     state.self_check = check
     state.step_metadata.update(check.model_dump())
     if check.verdict == "FAIL":

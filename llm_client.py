@@ -3,6 +3,8 @@ from urllib.parse import urlsplit
 
 from openai import OpenAI
 
+from errors import ModelResponseError, require_content
+
 
 class GenerationSettings(TypedDict):
     temperature: float
@@ -65,14 +67,11 @@ class LLMClient:
             details = completion.usage.completion_tokens_details
             self.usage["reasoning_tokens"] = details.reasoning_tokens if details else None
         if not completion.choices:
-            raise ValueError("Модель не вернула ответ.")
+            raise ModelResponseError("no_choices", "Модель не вернула ответ.")
 
         choice = completion.choices[0]
         self.metadata["finish_reason"] = choice.finish_reason
         if choice.finish_reason == "length":
-            raise ValueError("Ответ модели был обрезан по лимиту токенов.")
+            raise ModelResponseError("truncated_response", "Ответ модели был обрезан по лимиту токенов.")
 
-        content = choice.message.content
-        if not content or not content.strip():
-            raise ValueError("Модель вернула пустой ответ.")
-        return content
+        return require_content(choice.message.content)

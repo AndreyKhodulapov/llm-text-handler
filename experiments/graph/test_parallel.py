@@ -42,7 +42,8 @@ class Generator:
 
     def complete(self, system, prompt):
         text = prompt.partition("\n<user_input>\n")[2].removesuffix("\n</user_input>")
-        return json.dumps(dict(summary=text[:60], key_points=text.split()[:3], helpful_response=text))
+        words = text.split()
+        return json.dumps(dict(summary=text[:60], key_points=words[:3], helpful_response=" ".join(words[:60])))
 
 
 class Judge(Generator):
@@ -70,7 +71,7 @@ class ParallelGraphTest(unittest.TestCase):
             state = graph.run(PipelineState(text))
             self.assertEqual(state.stop_reason, "completed", state.history[-1].error)
             self.assertEqual(state.history[-1].next_node, "END")
-            self.assertEqual(state.result.final_answer, text.strip())
+            self.assertEqual(state.result.final_answer, " ".join(text.split()[:60]))
             return state.result, [replace(step, duration_ms=0) for step in state.history]
 
         expected = [run(doc) for doc in docs]

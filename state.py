@@ -4,6 +4,9 @@ from datetime import UTC, datetime
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
+from openai import APIError, APIStatusError
+
+from errors import ModelResponseError, is_retryable_api_error
 from extraction import ExtractedMeaning
 from graph import END, StepTrace, StopReason
 from schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
@@ -64,6 +67,16 @@ class PipelineState:
             calls = self.generation_calls
         try:
             return client.complete(system_prompt, user_prompt)
+        except ModelResponseError as exc:
+            self.step_metadata.update(error_kind=f"{role}_format", reason=exc.reason, **exc.details)
+            raise
+        except APIError as exc:
+            self.step_metadata.update(
+                error_kind=f"{role}_call", reason=type(exc).__name__, retryable=is_retryable_api_error(exc),
+            )
+            if isinstance(exc, APIStatusError):
+                self.step_metadata["status_code"] = exc.status_code
+            raise
         finally:
             self.step_metadata.update(client.metadata)
             self.step_metadata["calls"] = calls

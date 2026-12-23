@@ -4,7 +4,8 @@ from unittest.mock import Mock
 import pytest
 
 import nodes
-from extraction import EmptyInputError, validate_input
+from errors import EmptyInputError, ModelResponseError
+from extraction import validate_input
 from schemas import StructuredTextResult
 from state import PipelineState
 
@@ -140,3 +141,50 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
     assert state.step_metadata["usage"] == judge.usage
     assert state.generation_calls == 0
     assert state.judge_calls == 1
+
+
+@pytest.mark.parametrize(("response", "reason"), [
+    (" \n", "empty_response"),
+    ("not JSON", "json_invalid"),
+    ('{"verdict":"PASS"}', "missing"),
+    ('{"verdict":"FAIL","issues":[]}', "value_error"),
+    ('{"verdict":"PASS","issues":["unexpected"]}', "value_error"),
+    ('{"verdict":"FAIL","issues":["  "]}', "string_too_short"),
+    ('{"verdict":"PASS","issues":[],"extra":1}', "extra_forbidden"),
+])
+def test_invalid_judge_output_has_no_invented_verdict_or_issues(
+    response, reason, source_text, generator_payload, labels, make_client,
+):
+    state = PipelineState(source_text)
+    nodes.extract(state)
+    state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    judge = make_client(response)
+
+    with pytest.raises(ModelResponseError):
+        nodes.judge(state, client_factory=lambda: judge)
+
+    assert state.self_check is None
+    assert state.step_metadata["error_kind"] == "judge_format"
+    assert state.step_metadata["reason"] == reason
+    assert "issues" not in state.step_metadata and "verdict" not in state.step_metadata
+    judge.complete.assert_called_once()
+
+
+@pytest.mark.parametrize(("change", "reason", "field"), [
+    ({"key_points": ["a", "b"]}, "too_short", "key_points"),
+    ({"key_points": ["a", " ", "c"]}, "string_too_short", "key_points.1"),
+    ({"key_points": ["a", "b", 3]}, "string_type", "key_points.2"),
+    ({"helpful_response": None}, "string_type", "helpful_response"),
+    ({"extra": True}, "extra_forbidden", None),
+])
+def test_validation_records_schema_defects(change, reason, field, source_text, labels, generator_payload):
+    state = PipelineState(source_text, classification=labels)
+    nodes.extract(state)
+    nodes.build(state, instruction_language="ru")
+    state.raw_response = json.dumps(generator_payload | change)
+    with pytest.raises(ModelResponseError):
+        nodes.validate(state)
+    assert state.result is None
+    assert state.step_metadata["error_kind"] == "generator_format"
+    assert state.step_metadata["reason"] == reason
+    assert state.step_metadata.get("field") == field

@@ -4,10 +4,7 @@ from functools import cache
 
 from pymorphy3 import MorphAnalyzer
 
-
-class EmptyInputError(ValueError):
-    def __init__(self) -> None:
-        super().__init__("Входной текст не должен быть пустым")
+from errors import EmptyInputError
 
 
 def validate_input(text: str) -> None:

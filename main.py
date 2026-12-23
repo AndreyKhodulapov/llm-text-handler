@@ -12,7 +12,8 @@ from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
 from classifier import DocumentClassifier
-from extraction import EmptyInputError, validate_input
+from errors import EmptyInputError
+from extraction import validate_input
 from pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline, process_text
 from prompts import EXAMPLES, PROMPTS
 from routing import InstructionLanguage
@@ -50,6 +51,9 @@ def _log_run(path: Path, state: PipelineState) -> None:
         if step.error:
             # Exception messages can include the entire request or model response.
             outcome = step.metadata.get("error_kind") or step.error.partition(":")[0]
+            for key in ("reason", "field", "limit", "actual", "status_code", "retryable"):
+                if key in step.metadata:
+                    outcome += f" {key}={step.metadata[key]}"
         logger.log(
             logging.ERROR if step.error else logging.INFO,
             "%s %s %.1f ms — %s", path.name, step.node, step.duration_ms, outcome,

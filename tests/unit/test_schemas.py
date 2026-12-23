@@ -3,7 +3,9 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from schemas import JudgeResult, PipelineResponse, StructuredTextResult, TextResult
+from errors import ModelResponseError
+from prompts import example_block
+from schemas import JudgeResult, LegacyTextResult, PipelineResponse, StructuredTextResult, TextResult
 
 
 @pytest.mark.parametrize("field", ["status", "message_for_user", "response"])
@@ -34,6 +36,41 @@ def test_generation_schema_maps_three_model_fields_to_five_result_fields(generat
         "category": "meeting",
         "sentiment": "neutral",
     }
+
+
+@pytest.mark.parametrize(("field", "limit"), [
+    ("summary", 40), ("key_points.0", 20), ("key_points.1", 20), ("key_points.2", 20), ("helpful_response", 60),
+])
+@pytest.mark.parametrize("offset", [-1, 0, 1])
+def test_v2_word_limits_apply_to_new_answers_and_examples(field, limit, offset, generator_payload, labels):
+    count = limit + offset
+    value = "  \n\t\u00a0".join(["слово"] * count)
+    if field.startswith("key_points."):
+        generator_payload["key_points"][int(field[-1])] = value
+    else:
+        generator_payload[field] = value
+    response = json.dumps(generator_payload)
+    example = {"input": "Source", "output": generator_payload}
+    if count <= limit:
+        assert StructuredTextResult.from_response(response, labels)
+        assert example_block(example)
+    else:
+        with pytest.raises(ModelResponseError) as error:
+            StructuredTextResult.from_response(response, labels)
+        assert error.value.reason == "word_limit"
+        assert error.value.details == {"field": field, "limit": limit, "actual": count}
+        assert str(error.value) == f"{field}: допустимо не более {limit} слов, получено {count}."
+        with pytest.raises(ModelResponseError):
+            example_block(example)
+
+
+def test_old_reports_and_legacy_cli_accept_long_answers(generator_payload, labels):
+    old_result = StructuredTextResult.from_response(json.dumps(generator_payload), labels).model_dump()
+    summary = " ".join(["слово"] * 41)
+    old_result["summary"] = generator_payload["summary"] = summary
+    assert StructuredTextResult.model_validate(old_result).model_dump() == old_result
+    assert TextResult.model_validate(generator_payload).summary == summary
+    assert LegacyTextResult.model_validate_json(json.dumps(generator_payload)).summary == summary
 
 
 @pytest.mark.parametrize(("change", "field", "error_type"), [
