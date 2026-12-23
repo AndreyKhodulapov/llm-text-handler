@@ -10,9 +10,11 @@ from dotenv import dotenv_values
 from openai import APIError, APIStatusError
 
 from llm_client import GenerationSettings, LLMClient
+from prompts import example_for
+from routing import select_example
 from schemas import ClassificationResult
 
-from .few_shot import EXAMPLES, LOCAL, example_block
+from .few_shot import LOCAL
 from .run import ROOT, SETTINGS, prepare_cases, validate_answer
 
 MODEL = "nvidia/nemotron-3.5-super-vl:free"
@@ -26,20 +28,18 @@ LOCAL_GENERATION: GenerationSettings = {
     "stream": SETTINGS["stream"],
 }
 PROMPT_SHA256 = "2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720"
-EXAMPLE_BY_ROUTE = {("meeting", "neutral"): "meeting", ("support", "neutral"): "support"}
 DAILY_LIMIT = 50
 RESERVE = 10
 
 
 def prepare_jobs():
-    examples = json.loads(EXAMPLES.read_text(encoding="utf-8"))
     jobs = []
     for name, prepared, _ in prepare_cases():
         labels = prepared.classification
-        key = EXAMPLE_BY_ROUTE.get((labels.category, labels.sentiment))
+        key = select_example(labels)
         system = prepared.system_prompt
         if key:
-            system += example_block(examples[key])
+            system += example_for(key)
         jobs.append({
             "file": name, "classification": labels.model_dump(), "example": key,
             "system_prompt": system, "user_prompt": prepared.user_prompt,

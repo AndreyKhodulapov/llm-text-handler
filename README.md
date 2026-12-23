@@ -4,6 +4,7 @@
 
 - [classify.py](classify.py) локально определяет категорию, тональность и основное намерение автора и собирает промпт для LLM.
 - [main.py](main.py) отправляет каждый непустой документ в OpenAI-совместимый API и возвращает резюме, три ключевые мысли и короткий ответ на языке исходного текста.
+- [main.py --graph](pipeline.py) обрабатывает документы локально. Классификатор выбирает маршрут промпта, Qwen3 генерирует ответ, Python проверяет структуру. Если хотя бы одна оценка NLI ниже порога, отдельный запрос к Judge проверяет содержание и язык.
 
 ## Установка
 
@@ -31,7 +32,76 @@ HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; Docum
 HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
-`classify.py` вызывает `DocumentClassifier.load()` один раз перед обработкой файлов. Импорт `classifier` не загружает модели.
+`classify.py` и `main.py --graph` вызывают `DocumentClassifier.load()` один раз перед обработкой файлов. Импорт `classifier` не загружает модели.
+
+## Локальный граф
+
+Запусти Ollama и при необходимости скачай модель командой `ollama pull qwen3:4b`. В корне проекта выполни `cp -n .env.example .env`. В файле `.env` замени настройки подключения и проверь параметры генерации
+
+```dotenv
+LLM_API_KEY=ollama
+LLM_BASE_URL=http://127.0.0.1:11434/v1
+LLM_MODEL=qwen3:4b
+LLM_REASONING_EFFORT=none
+LLM_TEMPERATURE=0
+LLM_SEED=42
+LLM_MAX_TOKENS=1024
+SELF_CHECK_THRESHOLD=0.9696914553642273
+
+JUDGE_BASE_URL=http://127.0.0.1:11434/v1
+JUDGE_MODEL=qwen3:4b
+JUDGE_API_KEY=ollama
+JUDGE_REASONING_EFFORT=none
+JUDGE_TEMPERATURE=0
+JUDGE_SEED=42
+JUDGE_MAX_TOKENS=1024
+```
+
+После загрузки обеих моделей классификации запусти граф для одного документа
+
+```sh
+HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/demo_meeting.txt
+```
+
+Можно передать каталог с файлами `.txt`. Оба режима читают [настройки подключения](settings.py) из `.env`. Переменные окружения имеют приоритет. Для `--graph` разрешён только локальный адрес. Значение `ollama` служит заглушкой для OpenAI SDK. Внешний ключ не нужен.
+
+Для Judge можно указать другой локальный OpenAI-совместимый сервер в `JUDGE_BASE_URL` и другую модель в `JUDGE_MODEL`. Каждый пропущенный параметр `JUDGE_*` наследует соответствующее значение `LLM_*`. Исключение — ключ для другого URL. В этом случае клиент использует `JUDGE_API_KEY` или заглушку `ollama`. Клиент Judge создаётся только при переходе на узел `judge`.
+
+Параметры `LLM_TEMPERATURE`, `LLM_SEED` и `LLM_MAX_TOKENS` применяются только к графу. [Клиент](llm_client.py) получает JSON целиком за один запрос (`response_format=json_object`, `stream=false`). Граф всегда собирает `v2_routed`. Переменная `PROMPT_VERSION` выбирает промпт для запуска без `--graph`.
+
+По умолчанию `--graph` использует русские [инструкции](prompts.py). Модель должна отвечать на языке исходного текста или на языке, который явно попросил пользователь. При сборке графа из Python можно выбрать язык инструкций через `build_pipeline(classifier, client_factory, instruction_language="ru")`. Значение `"en"` воспроизводит прежний английский промпт с теми же правилами выбора примеров. Для `classify.py` и экспериментов шага 4 сохранили английские инструкции.
+
+[Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](experiments/routing/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` выполняется один запрос. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
+
+В stdout попадает массив успешных результатов с полями `summary`, `category`, `sentiment`, `key_points` и `final_answer`. В stderr видны узлы, время, результаты и причина остановки. Пример истории при отрицательном вердикте
+
+```text
+extract → classify (support / neutral) → build (example=support)
+generate (calls=1) → validate → self_check (min_entailment=0.83, threshold=0.9696914553642273, needs_judge=True)
+judge (FAIL, calls=1, issues=1) → END
+stop_reason=completed
+```
+
+### Проверка ответа
+
+После успешного `validate` узел [self_check](nodes.py) проверяет, следует ли каждое утверждение из исходника. Для этого он использует [BGE-M3 из классификатора](classifier.py). В каждой из четырёх пар NLI посылкой служит исходный текст из `state.extracted.text`, а гипотезой — `summary` или один из трёх `key_points`. Модель оценивает пары независимо, без обрезки. При превышении лимита модели граф останавливается с ошибкой на `self_check`.
+
+Для каждой пары берём вероятность `entailment` после softmax по двум классам. Минимум четырёх оценок сравниваем с `SELF_CHECK_THRESHOLD` из диапазона от 0 до 1. По умолчанию используется порог [эксперимента 5.5.2б](experiments/self_check/nli_replay_results.md) из примера выше.
+
+| Условие | Переход | Вызовы Judge |
+|---|---|---|
+| `min_entailment < SELF_CHECK_THRESHOLD` | `self_check → judge → END` | 1 |
+| `min_entailment ≥ SELF_CHECK_THRESHOLD` | `self_check → END` | 0, результат возвращается без изменений и без вердикта |
+
+Даже при высоких оценках ответ может пропустить важное условие. Фильтр не проверяет язык и не учитывает `final_answer`. На ветви `judge` модель получает исходник и все пять полей результата. Для другой модели в Python передай `judge_client_factory` в `build_pipeline`. При невалидном JSON генератора граф останавливается на `validate` до самопроверки.
+
+Judge проверяет факты, связи между ними, полноту, выполнение запроса и язык резюме, каждого пункта и ответа пользователю. Новые советы и вопросы допустимы в `final_answer`. [Схема](schemas.py) требует пустой список `issues` для `PASS` и хотя бы одно замечание для `FAIL`. Оба вердикта сохраняют исходный результат и завершают граф без повторной генерации. Вердикт и замечания остаются в истории.
+
+При сбое запроса (`judge_call`) или ошибке формата (`judge_format`) граф останавливается на `judge` с `stop_reason=error` без вердикта. CLI возвращает код 1. Проверенные на этапе `validate` поля остаются в записи попытки в локальном отчёте. В stdout попадают только завершённые запуски.
+
+`--record local` обновляет `experiments/local/graph_<UTC>.json` после каждого файла. В `attempts` поля `calls` и `judge_calls` считают запросы генератора и Judge соответственно. В истории `self_check` сохраняет четыре оценки в `metadata.entailment`, их минимум в `metadata.min_entailment`, порог в `metadata.threshold` и переход в `next_node`. В разделе `judge` отчёта указаны настройки судьи без ключа API. Узлы `generate` и `judge` отдельно сохраняют длительность, ошибки и доступные метаданные модели, включая расход токенов. В `judge.metadata` записаны вердикт и замечания либо `error_kind` при сбое. Храни отчёт локально, он содержит исходные тексты и сырые ответы.
+
+По [итогам эксперимента 5.5](experiments/self_check/results.md) сравнение чисел и лемм исходника с `summary` и `key_points` оставили для диагностики. Его метрики не определяют вердикт и не влияют на вызов Judge. [Прогоны до подключения Judge и сравнение языков инструкций](experiments/graph/results.md#language-baseline).
 
 ## Локальная подготовка промптов
 

@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Self, TypeVar
+from dataclasses import dataclass, field
+from threading import Lock
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from schemas import Category, ClassificationResult, Intent, Sentiment
 
 if TYPE_CHECKING:
-    from transformers import PreTrainedModel, PreTrainedTokenizerBase
+    from _thread import LockType
+
+    from transformers import BatchEncoding, PreTrainedModel, PreTrainedTokenizerBase
 
 Label = TypeVar("Label", bound=str)
 
@@ -42,6 +45,12 @@ class _Model:
     model: PreTrainedModel
     tokenizer: PreTrainedTokenizerBase
     max_length: int
+    _tokenizer_lock: LockType = field(default_factory=Lock, init=False, repr=False, compare=False)
+
+    def tokenize(self, text: str | list[str], **options: Any) -> BatchEncoding:
+        # Fast tokenizers change shared padding and truncation settings on each call.
+        with self._tokenizer_lock:
+            return self.tokenizer(text, return_tensors="pt", **options)
 
     @classmethod
     def load(cls, name: str, revision: str) -> Self:
@@ -99,24 +108,33 @@ class DocumentClassifier:
             intent_scores=intent_scores,
         )
 
+    def entailment(self, source: str, hypothesis: str) -> float:
+        """Score one NLI pair independently, using both BGE-M3 classes."""
+        import torch
+
+        inputs = self.category.tokenize(source, text_pair=hypothesis, truncation=False)
+        if inputs["input_ids"].shape[1] > self.category.max_length:
+            raise ValueError(f"Пара NLI превышает лимит {self.category.max_length} токенов.")
+        with torch.inference_mode():
+            logits = self.category.model(**inputs).logits
+            return logits.softmax(dim=-1)[0, self.entailment_id].item()
+
     def _classify_zero_shot(self, text: str, hypotheses: dict[Label, str]) -> dict[Label, float]:
-        inputs = self.category.tokenizer(
+        inputs = self.category.tokenize(
             [text] * len(hypotheses),
             text_pair=list(hypotheses.values()),
             padding=True,
             truncation="only_first",
             max_length=self.category.max_length,
-            return_tensors="pt",
         )
         logits = self.category.model(**inputs).logits[:, self.entailment_id]
         return dict(zip(hypotheses, logits.softmax(dim=0).tolist(), strict=True))
 
     def _classify_sentiment(self, text: str) -> dict[Sentiment, float]:
-        inputs = self.sentiment.tokenizer(
+        inputs = self.sentiment.tokenize(
             text,
             truncation="only_first",
             max_length=self.sentiment.max_length,
-            return_tensors="pt",
         )
         logits = self.sentiment.model(**inputs).logits[0]
         return dict(zip(self.sentiment_labels, logits.softmax(dim=0).tolist(), strict=True))

@@ -2,28 +2,18 @@
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime
-from pathlib import Path
 
+from prompts import EXAMPLES, example_block
 from routing import select_instructions
-from schemas import TextResult
 
 from .run import MODEL, ROOT, SETTINGS, generate, ollama, prepare_cases
 
 LOCAL = ROOT / "experiments/local"
 CONTROL = LOCAL / "routing_20261220T145717577167Z.json"
-EXAMPLES = Path(__file__).with_name("examples.json")
 BY_ROUTE = {
     ("meeting", "neutral"): ("meeting",),
     ("support", "neutral"): ("support", "clarification"),
 }
-
-
-def example_block(example):
-    answer = TextResult.model_validate(example["output"])
-    fields = (answer.summary, *answer.key_points, answer.helpful_response)
-    if any(len(s.split()) > n for s, n in zip(fields, (40, 20, 20, 20, 60))):
-        raise ValueError("Example exceeds V2 word limits")
-    return f'\n\nПример входа\n{example["input"]}\n\nПример ответа\n{answer.model_dump_json()}'
 
 
 def check_control(cases, model, version):

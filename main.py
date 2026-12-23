@@ -2,21 +2,103 @@ import argparse
 import json
 import logging
 import os
+from dataclasses import asdict
 from datetime import datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
-from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
-from llm_client import LLMClient
-from pipeline import process_text
-from prompts import PROMPTS
+from classifier import DocumentClassifier
+from pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline, process_text
+from prompts import EXAMPLES, PROMPTS
+from routing import InstructionLanguage
+from run_store import RunStore
+from settings import LLMSettings
+from state import PipelineState
 from utils import read_document
 
 PROJECT_DIR = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
+
+
+def _write_report(output: Path, report: dict) -> None:
+    temporary = output.with_suffix(".tmp")
+    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    temporary.replace(output)
+
+
+def run_local_graph(
+    paths: list[Path],
+    settings: LLMSettings,
+    *,
+    record: bool,
+    instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
+) -> int:
+    judge_settings = settings.judge_from_env()
+    graph = build_pipeline(
+        DocumentClassifier.load(), settings.create_client,
+        instruction_language=instruction_language,
+        judge_client_factory=judge_settings.create_client,
+    )
+    store = RunStore()
+    results = []
+    attempts = []
+    if record:
+        started = datetime.now(timezone.utc)
+        output = PROJECT_DIR / "experiments/local" / f"graph_{started:%Y%m%dT%H%M%S%fZ}.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        report = {
+            "base_url": settings.base_url,
+            "model": settings.model,
+            "reasoning_effort": settings.reasoning_effort,
+            "generation": settings.generation,
+            "judge": {
+                "base_url": judge_settings.base_url,
+                "model": judge_settings.model,
+                "reasoning_effort": judge_settings.reasoning_effort,
+                "generation": judge_settings.generation,
+            },
+            "started_at": started.isoformat(), "version": "v2_routed",
+            "instruction_language": instruction_language,
+            "examples_sha256": sha256(EXAMPLES.read_bytes()).hexdigest(),
+            "attempts": attempts, "results": results,
+        }
+        logger.info("Файл эксперимента: %s", output)
+
+    for path in paths:
+        try:
+            text = read_document(path)
+        except (OSError, UnicodeError) as exc:
+            logger.error("%s: %s", path.name, exc)
+            attempts.append({"file": path.name, "error": str(exc), "calls": 0, "judge_calls": 0})
+        else:
+            state = graph.run(PipelineState(text=text), on_update=store.save)
+            for step in state.history:
+                logger.log(
+                    logging.ERROR if step.error else logging.INFO,
+                    "%s %s %.1f ms — %s", path.name, step.node, step.duration_ms, step.error or step.result,
+                )
+            logger.info("%s stop_reason=%s", path.name, state.stop_reason)
+            if state.stop_reason == "completed" and state.result is not None:
+                results.append(state.result.model_dump())
+            if record:
+                attempts.append({
+                    "file": path.name, "run_id": str(state.context.run_id),
+                    "calls": state.generation_calls, "judge_calls": state.judge_calls,
+                    "stop_reason": state.stop_reason,
+                    "history": [asdict(step) for step in state.history],
+                    "prepared": state.prepared_prompt.model_dump() if state.prepared_prompt else None,
+                    "raw_response": state.raw_response,
+                    "result": state.result.model_dump() if state.result else None,
+                })
+        if record:
+            _write_report(output, report)
+
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0 if len(results) == len(paths) else 1
 
 
 def main() -> int:
@@ -30,6 +112,7 @@ def main() -> int:
     )
     parser.add_argument("--record", choices=["api", "local"], help="Сохранить эксперимент в выбранный каталог")
     parser.add_argument("--skip", metavar="FILE", help="Пропустить один файл каталога по имени")
+    parser.add_argument("--graph", action="store_true", help="Запустить граф с локальной моделью из .env")
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -50,28 +133,27 @@ def main() -> int:
         if not paths:
             parser.error("После --skip нет файлов для обработки.")
 
+    if args.graph and args.record == "api":
+        parser.error("Для локального графа используйте --record local.")
+
     load_dotenv(PROJECT_DIR / ".env")
+    try:
+        settings = LLMSettings.from_env(graph=args.graph, local=args.record == "local")
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    if args.graph:
+        try:
+            return run_local_graph(paths, settings, record=bool(args.record))
+        except (ImportError, OSError, RuntimeError, ValueError) as exc:
+            logger.error("Не удалось запустить граф или сохранить отчёт: %s", exc)
+            return 1
+
     version = os.getenv("PROMPT_VERSION", "v0").strip()
     if version not in PROMPTS:
         parser.error(f"Неизвестная PROMPT_VERSION={version}. Доступны {', '.join(PROMPTS)}")
     logger.info("Версия промпта: %s", version)
-    api_key = os.getenv("LLM_API_KEY", "").strip()
-    if not api_key:
-        parser.error("Укажи LLM_API_KEY в .env или в переменных окружения.")
-
-    model = os.getenv("LLM_MODEL", "google/gemma-4-31b-it:free")
-    effort = os.getenv("LLM_REASONING_EFFORT")
-    base_url = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
-    if args.record == "local" and urlsplit(base_url).hostname not in {
-        "localhost", "127.0.0.1", "::1"
-    }:
-        parser.error("Для --record local укажи локальный LLM_BASE_URL.")
-    client = LLMClient(
-        api_key=api_key,
-        base_url=base_url,
-        model=model,
-        reasoning_effort=effort,
-    )
+    client = settings.create_client()
 
     results = []
     attempts = []
@@ -83,9 +165,8 @@ def main() -> int:
         output.touch(exist_ok=False)
         logger.info("Файл эксперимента: %s", output)
 
-
     for path in paths:
-        logger.info("Обрабатываем %s через %s", path.name, model)
+        logger.info("Обрабатываем %s через %s", path.name, settings.model)
         before = client.calls
         start = perf_counter()
         success = False
@@ -116,16 +197,14 @@ def main() -> int:
             })
             report = {
                 "version": version,
-                "model": model,
-                "reasoning_effort": effort,
+                "model": settings.model,
+                "reasoning_effort": settings.reasoning_effort,
                 "started_at": started.isoformat(),
                 "calls": client.calls,
                 "attempts": attempts,
                 "results": results,
             }
-            temporary = output.with_suffix(".tmp")
-            temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-            temporary.replace(output)
+            _write_report(output, report)
 
     print(json.dumps(results, ensure_ascii=False, indent=2))
     return 0 if len(results) == len(paths) else 1

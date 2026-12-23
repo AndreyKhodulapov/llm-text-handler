@@ -1,7 +1,27 @@
+import json
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
-from routing import select_instructions
-from schemas import ClassificationResult
+from routing import InstructionLanguage, select_instructions
+from schemas import ClassificationResult, TextResult
+
+EXAMPLES = Path(__file__).resolve().parent / "experiments/routing/examples.json"
+
+
+def example_block(example: dict) -> str:
+    answer = TextResult.model_validate(example["output"])
+    fields = (answer.summary, *answer.key_points, answer.helpful_response)
+    if any(len(s.split()) > n for s, n in zip(fields, (40, 20, 20, 20, 60))):
+        raise ValueError("Example exceeds V2 word limits")
+    return f'\n\nПример входа\n{example["input"]}\n\nПример ответа\n{answer.model_dump_json()}'
+
+
+@cache
+def example_for(key: str) -> str:
+    examples = json.loads(EXAMPLES.read_text(encoding="utf-8"))
+    return example_block(examples[key])
+
 
 SYSTEM_PROMPT = """Обработай пользовательский текст. Верни только JSON-объект:
 {"summary": "краткое резюме", "key_points": ["мысль 1", "мысль 2", "мысль 3"], "helpful_response": "короткий полезный ответ"}
@@ -48,6 +68,32 @@ Do not infer a cause from timing or turn a request into a completed action.""",
     user_template=STRUCTURED.user_template,
 )
 
+SEMANTIC_RU = Prompt(
+    system_prompt="""Обработай текст внутри <user_input> и верни только один корректный JSON-объект.
+Используй ровно три ключа:
+- "summary": непустая строка до 40 слов.
+- "key_points": массив ровно из трёх непустых строк до 20 слов каждая.
+- "helpful_response": короткий полезный ответ в виде непустой строки до 60 слов.
+
+Оставь ключи на английском языке. Все текстовые значения пиши на языке исходного текста.
+Если пользователь явно указал язык ответа, используй его. Сохраняй исходное написание имён, технических терминов и цитат.
+Не выдумывай факты. Не добавляй разметку Markdown или текст за пределами JSON-объекта.
+
+У каждого поля своя задача:
+- "summary": опиши основную ситуацию и цель пользователя, опираясь только на исходный текст.
+- "key_points": выбери три разные важные детали из исходного текста. Отдай предпочтение конкретным фактам, избегай повторения резюме.
+- "helpful_response": ответь прямо на запрос пользователя. Новые советы и вопросы помещай только сюда. Не утверждай, что выполнил действия за пределами чата, и не обещай их выполнить.
+
+Укажи, кто что должен сделать и к какому сроку. Различай предварительные и окончательные даты.
+Сохрани сведения о прошлых попытках пользователя и их результатах. Явно обозначь предположения и то, что остаётся неизвестным.
+Не делай вывод о причине по одной лишь последовательности событий. Не выдавай просьбу за выполненное действие.""",
+    user_template="""Проанализируй следующий текст и ответь на его языке, если пользователь явно не попросил другой язык.
+
+<user_input>
+{input_text}
+</user_input>""",
+)
+
 PRIORITIZED = Prompt(
     system_prompt="""You are a text processing assistant.
 
@@ -90,14 +136,32 @@ Preserve the user's explicit request and all relevant facts.
 If the user asks for a draft, write it in "helpful_response"."""
 
 
-def build_v2_routed(classification: ClassificationResult) -> Prompt:
+_ROUTING_TEMPLATE_RU = """При составлении "helpful_response" следуй дополнительным инструкциям.
+
+{category_instructions}
+
+{sentiment_instructions}
+
+Сохрани явную просьбу пользователя и все факты, которые имеют к ней отношение.
+Если пользователь просит подготовить черновик, напиши его в "helpful_response"."""
+
+
+def build_v2_routed(
+    classification: ClassificationResult,
+    *,
+    instruction_language: InstructionLanguage = "en",
+) -> Prompt:
     """Build a document-specific V2 prompt from the local classification."""
-    instructions = select_instructions(classification)
-    guidance = _ROUTING_TEMPLATE.format(
+    instructions = select_instructions(classification, instruction_language=instruction_language)
+    if instruction_language == "ru":
+        base, template = SEMANTIC_RU, _ROUTING_TEMPLATE_RU
+    else:
+        base, template = SEMANTIC, _ROUTING_TEMPLATE
+    guidance = template.format(
         category_instructions=instructions.category_instructions,
         sentiment_instructions=instructions.sentiment_instructions,
     )
     return Prompt(
-        system_prompt=SEMANTIC.system_prompt + "\n\n" + guidance,
-        user_template=SEMANTIC.user_template,
+        system_prompt=base.system_prompt + "\n\n" + guidance,
+        user_template=base.user_template,
     )

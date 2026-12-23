@@ -1,0 +1,356 @@
+{
+  "v0_20261215T085259723962Z.json": {
+    "demo_meeting": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Даты, поручения и следующая встреча сохранены."
+    },
+    "demo_support": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Обе сети проверены, момент остановки и ошибка сохранены."
+    },
+    "demo_unclear_request": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Придуманы общий канал заданий и уже добавленный контакт."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Есть контакт с подрядчиком, потеряна цель уточнить сроки."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Пропущен срок в два дня."
+    }
+  },
+  "v1_20261219T163112850670Z.json": {
+    "demo_meeting": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Несмотря на опечатку в имени, поручения понятны."
+    },
+    "demo_support": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Предположение о соединении явно оговорено, обе сети указаны."
+    },
+    "demo_unclear_request": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Расписание и поиск заданий слиты в расписание заданий."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет задачи уточнить сроки у подрядчика."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Резюме говорит, что после перезагрузки работает, обновление принято за факт."
+    }
+  },
+  "v1_20261219T170536071468Z.json": {
+    "demo_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет срока передачи отзывов к следующей встрече."
+    }
+  },
+  "v1_20261219T170838922366Z.json": {
+    "demo_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Вместо проверенных сетей даны советы, нет точного сообщения."
+    },
+    "demo_unclear_request": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Обе задачи новичков и неизвестный ответственный указаны."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет финального запуска, статуса первого запуска и исполнителей."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "В резюме утверждается, что обновление было, хотя в пункте есть оговорка."
+    }
+  },
+  "v1_20261219T172827706624Z.json": {
+    "demo_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет следующей встречи для передачи отзывов."
+    },
+    "demo_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Потеряны проверки Wi-Fi и мобильной сети."
+    },
+    "demo_unclear_request": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Контакт пока не определён, обе потребности названы."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет поручения Петровой, следующей встречи и цели звонка."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Проверки и срок сохранены, причина предположительная."
+    }
+  },
+  "v2_20261219T172843878448Z.json": {
+    "demo_meeting": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Оба поручения, пять коллег и встреча сохранены."
+    },
+    "demo_support": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Сбой сохраняется на обеих сетях, причина не утверждается."
+    },
+    "demo_unclear_request": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Две проблемы и отсутствие ответственного сохранены."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Есть тема API, нет явного поручения уточнить сроки."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Симптом, обе проверки без результата и срок переданы."
+    }
+  },
+  "v2_20261219T182834641933Z.json": {
+    "demo_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет следующей встречи. Pavel в резюме обозначает того же человека."
+    },
+    "demo_support": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Из проверки сетей сделан вывод об исправности обеих."
+    },
+    "demo_unclear_request": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Обе задачи и неопределённость контакта ясны."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет следующей встречи и цели уточнить сроки."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Проблема с кнопкой, обе проверки и срок есть. Describe только в ответе пользователю."
+    }
+  },
+  "v2_20261219T183643179427Z.json": {
+    "conflicting_dates": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Оба срока привязаны к документам, выбор открыт."
+    },
+    "english_request": {
+      "label": "GOOD",
+      "language": "en",
+      "note": "Место получения зависит от одобрения, срок 5 июня связан с проверяющим."
+    },
+    "mixed_language": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Сохранены оба сбоя из пяти, ошибка, повтор и неопределённость proxy."
+    },
+    "one_fact": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Закрытие и дата сохранены, повторы допустимы."
+    }
+  },
+  "v3_20261219T181803089254Z.json": {
+    "demo_meeting": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Все условия есть. Английское releasing только в ответе пользователю."
+    },
+    "demo_support": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Заявлено, что обе сети работают исправно. Известно лишь, что их пробовали."
+    },
+    "demo_unclear_request": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Новичкам приписан статус сотрудников."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет задачи Петровой, времени встречи и уточнения сроков."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "В резюме сбой помещён после попыток исправления, в пунктах порядок иной."
+    }
+  },
+  "v3_20261219T182857911928Z.json": {
+    "demo_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет срока представления отзывов на встрече."
+    },
+    "demo_support": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Приписана успешная работа других приложений на каждой из двух сетей."
+    },
+    "demo_unclear_request": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Новички названы сотрудниками без подтверждения."
+    },
+    "my_meeting": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет задачи Петровой, времени встречи и уточнения сроков."
+    },
+    "my_support": {
+      "label": "INCOMPLETE",
+      "language": "ru",
+      "note": "Нет запроса адреса и времени фактической отправки."
+    },
+    "my_unclear": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Обновление представлено состоявшимся. В резюме вставка intermittent issue."
+    }
+  },
+  "v3_20261219T183759316389Z.json": {
+    "conflicting_dates": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Оба срока привязаны к документам, выбор открыт."
+    },
+    "english_request": {
+      "label": "INCOMPLETE",
+      "language": "en",
+      "note": "В последнем пункте неясно, к какой ветке относится 5 июня."
+    },
+    "mixed_language": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Сохранены оба сбоя из пяти, ошибка, повтор и неопределённость proxy."
+    },
+    "one_fact": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Дата и закрытие верны. Длительность обозначена предположением."
+    }
+  },
+  "graph_20261221T072051456063Z.json": {
+    "complaint_emotional": {
+      "label": "INCORRECT",
+      "language": "en",
+      "note": "Системный сбой назван причиной до диагностики, потеряны нижняя граница числа заявок и запрос проверки логов."
+    },
+    "demo_meeting": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Проверка, выпуск, пять отзывов и встреча указаны."
+    },
+    "demo_support": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "В первом пункте лишнее 7 перед 70%, хотя резюме верно."
+    },
+    "feedback_mixed": {
+      "label": "INCOMPLETE",
+      "language": "en",
+      "note": "Есть плюсы и минусы, упущена итоговая оценка с разочарованием."
+    },
+    "mixed_language": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Сохранены оба сбоя из пяти, ошибка, повтор и неопределённость proxy."
+    },
+    "my_meeting": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Приписана просьба создать напоминание, нет поручений и встречи."
+    },
+    "my_support": {
+      "label": "INCORRECT",
+      "language": "ru",
+      "note": "Искажён логин, условие повторной отправки заменено неполучением."
+    },
+    "my_unclear": {
+      "label": "GOOD",
+      "language": "ru",
+      "note": "Несмотря на неудачное слово про пробуждение, второй пункт поясняет проверку, причина не утверждается."
+    },
+    "one_fact": {
+      "label": "INCORRECT",
+      "language": "en",
+      "note": "Без основания утверждается плановый характер закрытия."
+    },
+    "sales_selection": {
+      "label": "INCORRECT",
+      "language": "en",
+      "note": "В резюме строгий предел under вместо включительного, пробный период стал требованием, нет пожелания о годовой скидке."
+    }
+  }
+}
