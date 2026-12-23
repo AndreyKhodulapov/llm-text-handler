@@ -6,6 +6,7 @@ import pytest
 import nodes
 from errors import EmptyInputError, ModelResponseError
 from extraction import validate_input
+from prompts import build_fallback_prompt
 from schemas import StructuredTextResult
 from state import PipelineState
 
@@ -188,3 +189,51 @@ def test_validation_records_schema_defects(change, reason, field, source_text, l
     assert state.step_metadata["error_kind"] == "generator_format"
     assert state.step_metadata["reason"] == reason
     assert state.step_metadata.get("field") == field
+
+
+@pytest.mark.parametrize("too_long", [False, True])
+def test_corrective_generation_reuses_labels_and_v2_validation(
+    source_text, generator_payload, make_classifier, make_client, too_long,
+):
+    state = PipelineState(source_text)
+    classifier = make_classifier()
+    nodes.extract(state)
+    nodes.classify(state, classifier=classifier)
+    nodes.build(state, instruction_language="ru")
+    original = state.prepared_prompt
+    bad = json.dumps(generator_payload | {"key_points": ["a", "b"]})
+    nodes.generate(state, client_factory=lambda: make_client(bad))
+    with pytest.raises(ModelResponseError) as error:
+        nodes.validate(state)
+
+    state.prepared_prompt = build_fallback_prompt(
+        original, feedback=error.value, previous_response=state.raw_response,
+    )
+    if too_long:
+        generator_payload["helpful_response"] = "слово " * 61
+    generator = make_client(json.dumps(generator_payload))
+    nodes.generate(state, client_factory=lambda: generator)
+
+    classifier.classify.assert_called_once_with(source_text)
+    generator.complete.assert_called_once()
+    system, user = generator.complete.call_args.args
+    assert system.startswith(original.system_prompt)
+    assert user.startswith(original.user_prompt)
+    data = json.loads(user.removeprefix(original.user_prompt))
+    assert data["previous_response"] == bad
+    assert "key_points" in data["reason"] and "ровно три" in data["reason"]
+    assert state.generation_calls == 2
+    if too_long:
+        with pytest.raises(ModelResponseError) as error:
+            nodes.validate(state)
+        assert error.value.reason == "word_limit"
+        assert state.result is None
+    else:
+        nodes.validate(state)
+        assert state.result.model_dump() == {
+            "summary": generator_payload["summary"],
+            "key_points": generator_payload["key_points"],
+            "final_answer": generator_payload["helpful_response"],
+            "category": original.classification.category,
+            "sentiment": original.classification.sentiment,
+        }
