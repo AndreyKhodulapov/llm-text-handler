@@ -62,6 +62,30 @@ def check_history(rows):
     return thresholds
 
 
+def judge_outcome(history, doc):
+    """Return the recorded Judge outcome and only the time spent in that node."""
+    steps = {step["node"]: step for step in history}
+    step = steps.get("judge") or steps.get("self_check")
+    if step is None:
+        raise ValueError(f"Для {doc} отсутствует сохранённая проверка")
+
+    # Older graphs recorded Judge in self_check, even on the edge to END.
+    metadata = step.get("metadata", {})
+    outcome = metadata.get("verdict") or metadata.get("error_kind")
+    if outcome:
+        return outcome, step["duration_ms"]
+    failed = step.get("error") or step.get("transition_reason") == "error"
+    if step["node"] == "judge":
+        if failed:
+            return "judge_error", step["duration_ms"]
+        raise ValueError(f"Для {doc} отсутствует вердикт или ошибка Judge")
+    if failed:
+        return "self_check_error", 0.0
+    if step.get("next_node") == "END":
+        return "skipped", 0.0
+    raise ValueError(f"Для {doc} отсутствует ожидаемый узел Judge")
+
+
 def graph_responses(report_path, review_path):
     with review_path.open(encoding="utf-8", newline="") as file:
         reviews = list(csv.DictReader(file, delimiter="\t"))
@@ -83,10 +107,8 @@ def graph_responses(report_path, review_path):
             raise ValueError(f"В сохранённом промпте {doc} отсутствует блок исходного текста")
         source = document.removesuffix(end)
         result = StructuredTextResult.model_validate(attempt["result"]).model_dump()
-        judge = next((step for step in attempt["history"] if step["node"] == "self_check"), None)
-        if judge is None:
-            raise ValueError(f"Для {doc} отсутствует сохранённая проверка Judge")
-        yield doc, source, result, labels[doc], judge
+        judge, judge_ms = judge_outcome(attempt["history"], doc)
+        yield doc, source, result, labels[doc], judge, judge_ms
 
 
 def show_graph(rows, thresholds):
@@ -136,13 +158,18 @@ def main():
         thresholds = check_history(history)
         for report, review in args.graph:
             rows = []
-            for doc, source, result, label, judge in graph_responses(report, review):
-                scores = score_response(model, tokenizer, source, result)
-                final = score_pair(model, tokenizer, source, result["final_answer"])
-                metadata = judge["metadata"]
+            for doc, source, result, label, judge, judge_ms in graph_responses(report, review):
+                try:
+                    scores = score_response(model, tokenizer, source, result)
+                    final = score_pair(model, tokenizer, source, result["final_answer"])
+                except ValueError as exc:
+                    # An overlong pair that failed self_check can also fail during replay.
+                    if judge != "self_check_error":
+                        raise
+                    print(f"{doc} | {judge} | Judge {judge_ms:.1f} мс | исключён из расчёта NLI: {exc}")
+                    continue
                 rows.append(dict(doc=doc, seen=source in sources, human=label,
-                                 judge=metadata.get("verdict") or metadata["error_kind"],
-                                 judge_ms=judge["duration_ms"], final=final, **scores))
+                                 judge=judge, judge_ms=judge_ms, final=final, **scores))
             show_graph(rows, thresholds)
 
 
