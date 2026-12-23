@@ -37,9 +37,11 @@ def run_local_graph(
     record: bool,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
 ) -> int:
+    judge_settings = settings.judge_from_env()
     graph = build_pipeline(
         DocumentClassifier.load(), settings.create_client,
         instruction_language=instruction_language,
+        judge_client_factory=judge_settings.create_client,
     )
     store = RunStore()
     results = []
@@ -53,6 +55,12 @@ def run_local_graph(
             "model": settings.model,
             "reasoning_effort": settings.reasoning_effort,
             "generation": settings.generation,
+            "judge": {
+                "base_url": judge_settings.base_url,
+                "model": judge_settings.model,
+                "reasoning_effort": judge_settings.reasoning_effort,
+                "generation": judge_settings.generation,
+            },
             "started_at": started.isoformat(), "version": "v2_routed",
             "instruction_language": instruction_language,
             "examples_sha256": sha256(EXAMPLES.read_bytes()).hexdigest(),

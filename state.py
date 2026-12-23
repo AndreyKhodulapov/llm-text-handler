@@ -41,6 +41,7 @@ class PipelineState:
     example_key: str | None = None
     raw_response: str | None = None
     result: StructuredTextResult | None = None
+    needs_judge: bool = False
     self_check: JudgeResult | None = None
     generation_calls: int = 0
     judge_calls: int = 0

@@ -99,6 +99,17 @@ class DocumentClassifier:
             intent_scores=intent_scores,
         )
 
+    def entailment(self, source: str, hypothesis: str) -> float:
+        """Score one NLI pair independently, using both BGE-M3 classes."""
+        import torch
+
+        inputs = self.category.tokenizer(source, text_pair=hypothesis, truncation=False, return_tensors="pt")
+        if inputs["input_ids"].shape[1] > self.category.max_length:
+            raise ValueError(f"Пара NLI превышает лимит {self.category.max_length} токенов.")
+        with torch.inference_mode():
+            logits = self.category.model(**inputs).logits
+            return logits.softmax(dim=-1)[0, self.entailment_id].item()
+
     def _classify_zero_shot(self, text: str, hypotheses: dict[Label, str]) -> dict[Label, float]:
         inputs = self.category.tokenizer(
             [text] * len(hypotheses),

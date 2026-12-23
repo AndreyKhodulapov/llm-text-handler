@@ -5,16 +5,34 @@ from urllib.parse import urlsplit
 from llm_client import GenerationSettings, LLMClient
 
 
-def _graph_generation() -> GenerationSettings:
+def self_check_threshold() -> float:
+    """Default to the minimum field entailment threshold from experiment 5.5.2."""
     try:
-        temperature = float(os.getenv("LLM_TEMPERATURE", "0"))
-        seed = int(os.getenv("LLM_SEED", "42"))
-        max_tokens = int(os.getenv("LLM_MAX_TOKENS", "1024"))
+        threshold = float(os.getenv("SELF_CHECK_THRESHOLD", "0.9696914553642273"))
     except ValueError as exc:
-        raise ValueError("Проверь LLM_TEMPERATURE, LLM_SEED и LLM_MAX_TOKENS в .env.") from exc
+        raise ValueError("SELF_CHECK_THRESHOLD должен быть числом от 0 до 1.") from exc
+    if not 0 <= threshold <= 1:
+        raise ValueError("Ожидается 0 ≤ SELF_CHECK_THRESHOLD ≤ 1.")
+    return threshold
+
+
+def _graph_generation(prefix: str, defaults: GenerationSettings | None = None) -> GenerationSettings:
+    if defaults is None:
+        defaults = GenerationSettings(temperature=0, seed=42, max_tokens=1024, stream=False)
+    try:
+        temperature = float(os.getenv(f"{prefix}_TEMPERATURE", str(defaults["temperature"])))
+        seed = int(os.getenv(f"{prefix}_SEED", str(defaults["seed"])))
+        max_tokens = int(os.getenv(f"{prefix}_MAX_TOKENS", str(defaults["max_tokens"])))
+    except ValueError as exc:
+        raise ValueError(f"Проверь {prefix}_TEMPERATURE, {prefix}_SEED и {prefix}_MAX_TOKENS в .env.") from exc
     if not 0 <= temperature <= 2 or max_tokens < 1:
-        raise ValueError("Ожидается 0 ≤ LLM_TEMPERATURE ≤ 2 и LLM_MAX_TOKENS ≥ 1.")
+        raise ValueError(f"Ожидается 0 ≤ {prefix}_TEMPERATURE ≤ 2 и {prefix}_MAX_TOKENS ≥ 1.")
     return GenerationSettings(temperature=temperature, seed=seed, max_tokens=max_tokens, stream=False)
+
+
+def _require_local(base_url: str, variable: str) -> None:
+    if urlsplit(base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError(f"Для --graph и --record local укажи локальный {variable} в .env.")
 
 
 @dataclass(frozen=True)
@@ -28,8 +46,8 @@ class LLMSettings:
     @classmethod
     def from_env(cls, *, graph: bool, local: bool) -> "LLMSettings":
         base_url = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1").strip()
-        if (graph or local) and urlsplit(base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
-            raise ValueError("Для --graph и --record local укажи локальный LLM_BASE_URL в .env.")
+        if graph or local:
+            _require_local(base_url, "LLM_BASE_URL")
         model = os.getenv("LLM_MODEL", "" if graph else "google/gemma-4-31b-it:free").strip()
         if not model:
             raise ValueError("Укажи LLM_MODEL в .env или в переменных окружения.")
@@ -41,7 +59,26 @@ class LLMSettings:
             base_url=base_url,
             model=model,
             reasoning_effort=os.getenv("LLM_REASONING_EFFORT"),
-            generation=_graph_generation() if graph else None,
+            generation=_graph_generation("LLM") if graph else None,
+        )
+
+    def judge_from_env(self) -> "LLMSettings":
+        """Inherit unset generator options without forwarding its key to another URL."""
+        base_url = os.getenv("JUDGE_BASE_URL", self.base_url).strip()
+        _require_local(base_url, "JUDGE_BASE_URL")
+        model = os.getenv("JUDGE_MODEL", self.model).strip()
+        if not model:
+            raise ValueError("Укажи JUDGE_MODEL в .env или в переменных окружения.")
+        default_key = self.api_key if base_url == self.base_url else "ollama"
+        api_key = os.getenv("JUDGE_API_KEY", default_key).strip()
+        if not api_key:
+            raise ValueError("Укажи JUDGE_API_KEY в .env или в переменных окружения.")
+        return LLMSettings(
+            api_key=api_key,
+            base_url=base_url,
+            model=model,
+            reasoning_effort=os.getenv("JUDGE_REASONING_EFFORT", self.reasoning_effort),
+            generation=_graph_generation("JUDGE", self.generation),
         )
 
     def create_client(self) -> LLMClient:

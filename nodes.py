@@ -66,14 +66,28 @@ def validate(state: PipelineState) -> None:
     state.step_result = "Проверены пять полей"
 
 
-def self_check(state: PipelineState, *, client_factory: Callable[[], GenerationClient]) -> None:
+def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshold: float) -> None:
     if state.extracted is None or state.result is None:
         raise ValueError("Для проверки нужны исходный текст и результат.")
+    fields = {"summary": state.result.summary}
+    fields.update({f"key_points[{i}]": point for i, point in enumerate(state.result.key_points)})
+    scores = {name: classifier.entailment(state.extracted.text, text) for name, text in fields.items()}
+    if not all(0 <= score <= 1 for score in scores.values()):
+        raise ValueError("Некорректная оценка entailment.")
+    minimum = min(scores.values())
+    state.needs_judge = minimum < threshold
+    state.step_metadata.update(entailment=scores, min_entailment=minimum, threshold=threshold)
+    state.step_result = f"min_entailment={minimum}, threshold={threshold}, needs_judge={state.needs_judge}"
     try:
         state.step_metadata.update(asdict(compare_sets(state.extracted, state.result)))
     except ValueError as exc:
-        # A number too long for int() must not prevent the mandatory check.
+        # A number too long for int() must not change the route.
         state.step_metadata["diagnostic_error"] = str(exc)
+
+
+def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient]) -> None:
+    if state.extracted is None or state.result is None:
+        raise ValueError("Для Judge нужны исходный текст и результат.")
     payload = judge_input(state.extracted.text, state.result)
     try:
         response = state.complete(JUDGE_INSTRUCTIONS, payload, client_factory=client_factory, role="judge")
