@@ -8,7 +8,7 @@ from classifier import DocumentClassifier
 from extraction import extract_meaning
 from routing import InstructionLanguage, select_example
 from schemas import JudgeResult, StructuredTextResult, format_validation_error
-from self_check import JUDGE_INSTRUCTIONS, compare_sets, judge_input
+from self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
 from state import GenerationClient, PipelineState
 
 
@@ -69,15 +69,16 @@ def validate(state: PipelineState) -> None:
 def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshold: float) -> None:
     if state.extracted is None or state.result is None:
         raise ValueError("Для проверки нужны исходный текст и результат.")
-    fields = {"summary": state.result.summary}
-    fields.update({f"key_points[{i}]": point for i, point in enumerate(state.result.key_points)})
-    scores = {name: classifier.entailment(state.extracted.text, text) for name, text in fields.items()}
-    if not all(0 <= score <= 1 for score in scores.values()):
-        raise ValueError("Некорректная оценка entailment.")
-    minimum = min(scores.values())
-    state.needs_judge = minimum < threshold
-    state.step_metadata.update(entailment=scores, min_entailment=minimum, threshold=threshold)
-    state.step_result = f"min_entailment={minimum}, threshold={threshold}, needs_judge={state.needs_judge}"
+    nli = evaluate_nli(
+        state.extracted.text, state.result, entailment=classifier.entailment, threshold=threshold
+    )
+    state.needs_judge = nli.needs_judge
+    state.step_metadata.update(
+        entailment=nli.scores, min_entailment=nli.min_entailment, threshold=nli.threshold
+    )
+    state.step_result = (
+        f"min_entailment={nli.min_entailment}, threshold={nli.threshold}, needs_judge={nli.needs_judge}"
+    )
     try:
         state.step_metadata.update(asdict(compare_sets(state.extracted, state.result)))
     except ValueError as exc:

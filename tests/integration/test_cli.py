@@ -75,6 +75,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert "dummy-cli-key" not in output + raw_report + caplog.text
     report = json.loads(raw_report)
     assert report["results"] == results
+    assert report["examples_sha256"] == "214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582"
     assert report["judge"]["model"] == "test-judge"
     attempts = report["attempts"]
     assert [attempt["file"] for attempt in attempts] == ["1.txt", "2.txt", "3.txt"]

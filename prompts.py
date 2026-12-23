@@ -6,7 +6,7 @@ from pathlib import Path
 from routing import InstructionLanguage, select_instructions
 from schemas import ClassificationResult, TextResult
 
-EXAMPLES = Path(__file__).resolve().parent / "experiments/routing/examples.json"
+EXAMPLES = Path(__file__).resolve().parent / "resources/examples.json"
 
 
 def example_block(example: dict) -> str:

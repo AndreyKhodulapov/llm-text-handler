@@ -92,7 +92,7 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 
 По умолчанию `--graph` использует русские [инструкции](prompts.py). Модель должна отвечать на языке исходного текста или на языке, который явно попросил пользователь. При сборке графа из Python можно выбрать язык инструкций через `build_pipeline(classifier, client_factory, instruction_language="ru")`. Значение `"en"` воспроизводит прежний английский промпт с теми же правилами выбора примеров. Для `classify.py` и экспериментов шага 4 сохранили английские инструкции.
 
-[Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](experiments/routing/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` выполняется один запрос. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
+[Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](resources/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` выполняется один запрос. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
 
 В stdout попадает массив успешных результатов с полями `summary`, `category`, `sentiment`, `key_points` и `final_answer`. В stderr видны узлы, время, результаты и причина остановки. Пример истории при отрицательном вердикте
 
@@ -107,7 +107,7 @@ stop_reason=completed
 
 После успешного `validate` узел [self_check](nodes.py) проверяет, следует ли каждое утверждение из исходника. Для этого он использует [BGE-M3 из классификатора](classifier.py). В каждой из четырёх пар NLI посылкой служит исходный текст из `state.extracted.text`, а гипотезой — `summary` или один из трёх `key_points`. Модель оценивает пары независимо, без обрезки. При превышении лимита модели граф останавливается с ошибкой на `self_check`.
 
-Для каждой пары берём вероятность `entailment` после softmax по двум классам. Минимум четырёх оценок сравниваем с `SELF_CHECK_THRESHOLD` из диапазона от 0 до 1. По умолчанию используется порог [эксперимента 5.5.2б](experiments/self_check/nli_replay_results.md) из примера выше.
+Для каждой пары `DocumentClassifier.entailment()` возвращает вероятность после softmax по двум классам. Функция [evaluate_nli](self_check.py) проверяет, что все четыре оценки лежат в диапазоне от 0 до 1, и сравнивает их минимум с порогом `SELF_CHECK_THRESHOLD` из того же диапазона. По умолчанию используется порог [эксперимента 5.5.2б](experiments/self_check/nli_replay_results.md) из примера выше.
 
 | Условие | Переход | Вызовы Judge |
 |---|---|---|

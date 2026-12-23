@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock, call
+from unittest.mock import Mock
 
 import pytest
 
@@ -65,40 +65,42 @@ def test_build_selects_instructions_and_example(
         assert "Пример входа" not in system_prompt
 
 
-@pytest.mark.parametrize(("field_score", "needs_judge"), [(0.49, True), (0.5, False), (0.51, False)])
-def test_nli_scores_all_four_fields_and_routes_by_minimum(
-    field_score, needs_judge, graph_threshold, source_text, labels, generator_payload, make_classifier,
+def test_self_check_records_nli_and_diagnostics(
+    graph_threshold, source_text, labels, generator_payload, make_classifier,
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
     state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
-    classifier = make_classifier(scores=[0.8, 0.9, field_score, 0.7])
+    classifier = make_classifier(scores=[0.8, 0.9, 0.4, 0.7])
 
     nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
 
-    fields = [generator_payload["summary"], *generator_payload["key_points"]]
-    assert classifier.entailment.call_args_list == [call(source_text, field) for field in fields]
-    assert state.needs_judge is needs_judge
+    assert state.needs_judge is True
+    assert state.step_result == "min_entailment=0.4, threshold=0.5, needs_judge=True"
     assert state.step_metadata["entailment"] == {
-        "summary": 0.8, "key_points[0]": 0.9, "key_points[1]": field_score, "key_points[2]": 0.7,
+        "summary": 0.8, "key_points[0]": 0.9, "key_points[1]": 0.4, "key_points[2]": 0.7,
     }
-    assert state.step_metadata["min_entailment"] == field_score
+    assert state.step_metadata["min_entailment"] == 0.4
     assert state.step_metadata["threshold"] == graph_threshold
     assert state.step_metadata["added_numbers"] == ()
     assert state.step_metadata["missing_numbers"] == ()
 
 
-@pytest.mark.parametrize("invalid_score", [-0.01, 1.01, float("nan")])
-def test_nli_rejects_scores_outside_probability_range(
-    invalid_score, graph_threshold, source_text, generator_payload, labels, make_classifier,
+@pytest.mark.parametrize(("score", "needs_judge"), [(0.4, True), (0.5, False)])
+def test_diagnostic_error_preserves_nli_route(
+    score, needs_judge, graph_threshold, source_text, generator_payload, labels, make_classifier, monkeypatch,
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
     state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
-    classifier = make_classifier(scores=[0.9, invalid_score, 0.9, 0.9])
+    classifier = make_classifier(scores=[0.9, score, 0.9, 0.9])
+    monkeypatch.setattr(nodes, "compare_sets", Mock(side_effect=ValueError("number too long")))
 
-    with pytest.raises(ValueError, match="Некорректная оценка entailment"):
-        nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
+    nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
+
+    assert state.needs_judge is needs_judge
+    assert state.step_metadata["min_entailment"] == score
+    assert state.step_metadata["diagnostic_error"] == "number too long"
 
 
 @pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
