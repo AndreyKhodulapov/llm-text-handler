@@ -5,10 +5,10 @@ from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 from extraction import ExtractedMeaning
-from graph import StepTrace, StopReason
-from schemas import ClassificationResult, JudgeResult, PreparedPrompt, StructuredTextResult
+from graph import END, StepTrace, StopReason
+from schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
 
-type RunStatus = Literal["running", "succeeded", "failed"]
+type RunStatus = Literal["queued", "running", "succeeded", "failed"]
 
 
 class GenerationClient(Protocol):
@@ -80,3 +80,14 @@ class RunSnapshot:
     stop_reason: StopReason | None
     result: StructuredTextResult | None
     error: str | None
+
+    def to_response(self, *, debug: bool = False) -> PipelineResponse:
+        """Only a successfully completed run can publish its candidate."""
+        if self.status != "succeeded":
+            return PipelineResponse.pending(
+                stage=self.current_node or self.status, status=self.status, debug=debug,
+            )
+        suffix = f" [stage={END}, status={self.status}]" if debug else ""
+        return PipelineResponse(
+            status="DONE", message_for_user=f"Ваш запрос успешно обработан{suffix}", response=self.result,
+        )

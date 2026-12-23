@@ -4,6 +4,18 @@ from functools import cache
 
 from pymorphy3 import MorphAnalyzer
 
+
+class EmptyInputError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("Входной текст не должен быть пустым")
+
+
+def validate_input(text: str) -> None:
+    """Check the document before creating a run, preserving its original text."""
+    if not text.strip():
+        raise EmptyInputError()
+
+
 # Keep negations such as "не", "нет" and "без" for the self-check.
 _STOP_WORDS = frozenset({
     "а", "бы", "в", "для", "до", "же", "за", "и", "из", "или", "к", "ли",
@@ -41,8 +53,7 @@ def _extract_lemmas(text: str) -> frozenset[str]:
 
 def extract_meaning(text: str) -> ExtractedMeaning:
     """Keep the original document alongside the sets used for self-checking."""
-    if not text.strip():
-        raise ValueError("Входной текст пуст.")
+    validate_input(text)
 
     return ExtractedMeaning(
         text=text,

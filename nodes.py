@@ -104,4 +104,7 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
         raise ValueError(format_validation_error(exc)) from exc
     state.self_check = check
     state.step_metadata.update(check.model_dump())
+    if check.verdict == "FAIL":
+        state.step_metadata["error_kind"] = "judge_rejected"
+        raise ValueError("Judge отклонил ответ.")
     state.step_result = f"{check.verdict}, calls={state.judge_calls}, issues={len(check.issues)}"

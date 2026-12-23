@@ -12,11 +12,13 @@ from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
 from classifier import DocumentClassifier
+from extraction import EmptyInputError, validate_input
 from pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline, process_text
 from prompts import EXAMPLES, PROMPTS
 from routing import InstructionLanguage
 from run_store import RunStore
-from settings import LLMSettings
+from schemas import PipelineResponse
+from settings import LLMSettings, pipeline_debug
 from state import PipelineState
 from utils import read_document
 
@@ -30,6 +32,31 @@ def _write_report(output: Path, report: dict) -> None:
     temporary.replace(output)
 
 
+def _graph_attempt(path: Path, state: PipelineState) -> dict:
+    return {
+        "file": path.name, "run_id": str(state.context.run_id),
+        "calls": state.generation_calls, "judge_calls": state.judge_calls,
+        "stop_reason": state.stop_reason,
+        "history": [asdict(step) for step in state.history],
+        "prepared": state.prepared_prompt.model_dump() if state.prepared_prompt else None,
+        "raw_response": state.raw_response,
+        "result": state.result.model_dump() if state.result else None,
+    }
+
+
+def _log_run(path: Path, state: PipelineState) -> None:
+    for step in state.history:
+        outcome = step.result
+        if step.error:
+            # Exception messages can include the entire request or model response.
+            outcome = step.metadata.get("error_kind") or step.error.partition(":")[0]
+        logger.log(
+            logging.ERROR if step.error else logging.INFO,
+            "%s %s %.1f ms — %s", path.name, step.node, step.duration_ms, outcome,
+        )
+    logger.info("%s stop_reason=%s", path.name, state.stop_reason)
+
+
 def run_local_graph(
     paths: list[Path],
     settings: LLMSettings,
@@ -37,14 +64,13 @@ def run_local_graph(
     record: bool,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
 ) -> int:
+    debug = pipeline_debug()
     judge_settings = settings.judge_from_env()
-    graph = build_pipeline(
-        DocumentClassifier.load(), settings.create_client,
-        instruction_language=instruction_language,
-        judge_client_factory=judge_settings.create_client,
-    )
+    graph = None
+    setup_error = None
     store = RunStore()
-    results = []
+    responses: list[PipelineResponse] = []
+    results = []  # Keep the flat accepted results for local experiment readers.
     attempts = []
     if record:
         started = datetime.now(timezone.utc)
@@ -69,36 +95,54 @@ def run_local_graph(
         logger.info("Файл эксперимента: %s", output)
 
     for path in paths:
+        state = None
+        error = None
         try:
             text = read_document(path)
-        except (OSError, UnicodeError) as exc:
+            validate_input(text)
+        except EmptyInputError as exc:
             logger.error("%s: %s", path.name, exc)
-            attempts.append({"file": path.name, "error": str(exc), "calls": 0, "judge_calls": 0})
+            error = str(exc)
+            public = PipelineResponse(status="VALIDATION_ERROR", message_for_user=error, response=None)
+        except (OSError, UnicodeError) as exc:
+            logger.error("%s: ошибка чтения (%s)", path.name, type(exc).__name__)
+            error = str(exc)
+            public = PipelineResponse.pending(stage="read", status="failed", debug=debug)
         else:
-            state = graph.run(PipelineState(text=text), on_update=store.save)
-            for step in state.history:
-                logger.log(
-                    logging.ERROR if step.error else logging.INFO,
-                    "%s %s %.1f ms — %s", path.name, step.node, step.duration_ms, step.error or step.result,
-                )
-            logger.info("%s stop_reason=%s", path.name, state.stop_reason)
-            if state.stop_reason == "completed" and state.result is not None:
-                results.append(state.result.model_dump())
-            if record:
-                attempts.append({
-                    "file": path.name, "run_id": str(state.context.run_id),
-                    "calls": state.generation_calls, "judge_calls": state.judge_calls,
-                    "stop_reason": state.stop_reason,
-                    "history": [asdict(step) for step in state.history],
-                    "prepared": state.prepared_prompt.model_dump() if state.prepared_prompt else None,
-                    "raw_response": state.raw_response,
-                    "result": state.result.model_dump() if state.result else None,
-                })
+            if graph is None and setup_error is None:
+                try:
+                    classifier = DocumentClassifier.load()
+                except (ImportError, OSError, RuntimeError, ValueError) as exc:
+                    logger.error("Ошибка загрузки классификатора (%s)", type(exc).__name__)
+                    setup_error = str(exc)
+                else:
+                    graph = build_pipeline(
+                        classifier, settings.create_client,
+                        instruction_language=instruction_language,
+                        judge_client_factory=judge_settings.create_client,
+                    )
+            if graph is None:
+                error = setup_error
+                public = PipelineResponse.pending(stage="setup", status="failed", debug=debug)
+            else:
+                state = graph.run(PipelineState(text=text), on_update=store.save)
+                _log_run(path, state)
+                snapshot = store.get(state.context.run_id, state.context.user_id)
+                if snapshot is None:
+                    raise RuntimeError("Отсутствует итоговый снимок запуска.")
+                public = snapshot.to_response(debug=debug)
+        responses.append(public)
         if record:
+            if state is None:
+                attempts.append({"file": path.name, "error": error, "calls": 0, "judge_calls": 0})
+            else:
+                attempts.append(_graph_attempt(path, state))
+            if public.response is not None:
+                results.append(public.response.model_dump())
             _write_report(output, report)
 
-    print(json.dumps(results, ensure_ascii=False, indent=2))
-    return 0 if len(results) == len(paths) else 1
+    print(json.dumps([item.model_dump() for item in responses], ensure_ascii=False, indent=2))
+    return 0 if all(item.status == "DONE" for item in responses) else 1
 
 
 def main() -> int:

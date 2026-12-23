@@ -3,7 +3,25 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from schemas import JudgeResult, StructuredTextResult, TextResult
+from schemas import JudgeResult, PipelineResponse, StructuredTextResult, TextResult
+
+
+@pytest.mark.parametrize("field", ["status", "message_for_user", "response"])
+def test_public_response_requires_all_fields_even_when_result_is_null(field):
+    payload = {"status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None}
+    del payload[field]
+    with pytest.raises(ValidationError) as exc:
+        PipelineResponse.model_validate(payload)
+    assert exc.value.errors()[0]["loc"] == (field,)
+
+
+@pytest.mark.parametrize(("status", "with_result"), [
+    ("failed", False), ("DONE", False), ("PENDING", True), ("VALIDATION_ERROR", True),
+])
+def test_public_response_rejects_unknown_or_inconsistent_status(status, with_result, generator_payload, labels):
+    result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    with pytest.raises(ValidationError):
+        PipelineResponse(status=status, message_for_user="Message", response=result if with_result else None)
 
 
 def test_generation_schema_maps_three_model_fields_to_five_result_fields(generator_payload, labels):

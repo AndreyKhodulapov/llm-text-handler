@@ -3,7 +3,15 @@ from uuid import uuid4
 from graph import StepTrace
 from run_store import RunStore
 from schemas import StructuredTextResult
-from state import PipelineState, RunContext
+from state import PipelineState, RunContext, RunSnapshot
+
+
+def test_queued_snapshot_has_no_public_result():
+    snapshot = RunSnapshot(RunContext(), "queued", None, (), None, None, None)
+    assert snapshot.to_response().model_dump() == {
+        "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
+    }
+    assert snapshot.to_response(debug=True).message_for_user == "Ваш запрос в обработке [stage=queued, status=queued]"
 
 
 def test_running_snapshot_is_isolated_from_state_and_readers():
@@ -26,6 +34,13 @@ def test_running_snapshot_is_isolated_from_state_and_readers():
     assert snapshot.error is None
     assert snapshot.history[0].metadata == {"values": [1]}
     assert snapshot.result.key_points[0] == "first"
+    assert snapshot.to_response().model_dump() == {
+        "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
+    }
+    assert snapshot.to_response(debug=True).model_dump() == {
+        "status": "PENDING", "message_for_user": "Ваш запрос в обработке [stage=self_check, status=running]",
+        "response": None,
+    }
     assert store.get(context.run_id, user_id="other") is None
     assert store.get(uuid4(), user_id="owner") is None
 

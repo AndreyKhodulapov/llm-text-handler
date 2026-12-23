@@ -4,8 +4,15 @@ from unittest.mock import Mock
 import pytest
 
 import nodes
+from extraction import EmptyInputError, validate_input
 from schemas import StructuredTextResult
 from state import PipelineState
+
+
+@pytest.mark.parametrize("text", ["", " \n\t ", "\u00a0"])
+def test_input_validation_raises_specific_error_for_blank_document(text):
+    with pytest.raises(EmptyInputError, match="Входной текст не должен быть пустым"):
+        validate_input(text)
 
 
 def test_extract_preserves_original_text_numbers_and_negation():
@@ -114,7 +121,12 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
     judge = make_client(json.dumps(answer), model="test-judge")
     factory = Mock(return_value=judge)
 
-    nodes.judge(state, client_factory=factory)
+    if verdict == "FAIL":
+        with pytest.raises(ValueError, match="Judge отклонил ответ"):
+            nodes.judge(state, client_factory=factory)
+        assert state.step_metadata["error_kind"] == "judge_rejected"
+    else:
+        nodes.judge(state, client_factory=factory)
 
     factory.assert_called_once_with()
     judge.complete.assert_called_once()

@@ -5,6 +5,13 @@ from urllib.parse import urlsplit
 from llm_client import GenerationSettings, LLMClient
 
 
+def pipeline_debug() -> bool:
+    value = os.getenv("PIPELINE_DEBUG", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("PIPELINE_DEBUG должен быть true или false.")
+    return value == "true"
+
+
 def self_check_threshold() -> float:
     """Default to the minimum field entailment threshold from experiment 5.5.2."""
     try:

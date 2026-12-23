@@ -25,9 +25,17 @@ def test_full_document_path_skips_judge_at_threshold(
     classifier = make_classifier(scores=[0.8, 0.9, graph_threshold, 0.7])
     graph = build_pipeline(classifier, generator_factory, judge_client_factory=judge_factory)
 
-    state = graph.run(PipelineState(source_text))
+    store = RunStore()
+    state = graph.run(PipelineState(source_text), on_update=store.save)
 
     assert state.stop_reason == "completed"
+    snapshot = store.get(state.context.run_id, state.context.user_id)
+    assert snapshot.to_response().model_dump() == {
+        "status": "DONE", "message_for_user": "Ваш запрос успешно обработан", "response": state.result.model_dump(),
+    }
+    assert snapshot.to_response(debug=True).message_for_user == (
+        "Ваш запрос успешно обработан [stage=END, status=succeeded]"
+    )
     assert [step.node for step in state.history] == BASE_PATH
     assert state.history[-1].next_node == END
     assert state.history[-1].metadata["min_entailment"] == graph_threshold
@@ -54,14 +62,14 @@ def test_full_document_path_skips_judge_at_threshold(
     ("outcome", "stop_reason", "status", "verdict", "error_kind"),
     [
         pytest.param('{"verdict":"PASS","issues":[]}', "completed", "succeeded", "PASS", None, id="judge-pass"),
-        pytest.param('{"verdict":"FAIL","issues":["Unclear facts"]}', "completed", "succeeded", "FAIL", None,
-                     id="judge-fail-currently-succeeds"),
+        pytest.param('{"verdict":"FAIL","issues":["Unclear facts"]}', "error", "failed", "FAIL", "judge_rejected",
+                     id="judge-rejected"),
         pytest.param("invalid JSON", "error", "failed", None, "judge_format", id="bad-judge-json-keeps-candidate"),
         pytest.param(APITimeoutError(request=Request("POST", "http://localhost:11434/v1")),
                      "error", "failed", None, "judge_call", id="judge-timeout"),
     ],
 )
-def test_judge_path_current_status_and_candidate(
+def test_judge_path_publishes_only_accepted_candidate(
     outcome, stop_reason, status, verdict, error_kind, source_text, generator_payload, make_classifier,
     make_client, graph_threshold,
 ):
@@ -84,16 +92,30 @@ def test_judge_path_current_status_and_candidate(
     assert snapshot.stop_reason == stop_reason
     assert snapshot.result == state.result
     assert snapshot.result.final_answer == generator_payload["helpful_response"]
-    if error_kind:
+    if verdict:
+        assert state.self_check.verdict == verdict
+        assert step.metadata["verdict"] == verdict
+    else:
         assert state.self_check is None
+    if error_kind:
         assert step.metadata["error_kind"] == error_kind
         assert step.next_node is None
         assert snapshot.current_node == "judge"
         assert snapshot.error == step.error
-        assert ("невалидный JSON" if error_kind == "judge_format" else "APITimeoutError") in snapshot.error
+        expected_error = {
+            "judge_rejected": "Judge отклонил ответ", "judge_format": "невалидный JSON", "judge_call": "APITimeoutError",
+        }
+        assert expected_error[error_kind] in snapshot.error
+        assert snapshot.to_response().model_dump() == {
+            "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
+        }
+        assert snapshot.to_response(debug=True).model_dump() == {
+            "status": "PENDING", "message_for_user": "Ваш запрос в обработке [stage=judge, status=failed]",
+            "response": None,
+        }
     else:
-        assert state.self_check.verdict == verdict
-        assert step.metadata["verdict"] == verdict
+        assert snapshot.to_response().status == "DONE"
+        assert snapshot.to_response().response == state.result
         assert step.next_node == END
         assert snapshot.current_node is None
         assert snapshot.error is None
@@ -160,7 +182,7 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
     assert state.stop_reason == "error"
     (step,) = state.history
     assert step.node == "extract"
-    assert "Входной текст пуст" in step.error
+    assert "EmptyInputError" in step.error
     classifier.classify.assert_not_called()
     factory.assert_not_called()
 
@@ -206,6 +228,8 @@ def test_parallel_runs_keep_results_and_failures_separate(make_classifier, make_
         run_id = state.context.run_id
         snapshot = store.get(run_id, user_id=f"user-{index}")
         assert snapshot.status == status
+        assert snapshot.to_response().status == ("PENDING" if index == 1 else "DONE")
+        assert snapshot.to_response().response == state.result
         assert snapshot.result == state.result
         assert snapshot.history == tuple(state.history)
         assert store.get(run_id, user_id=f"user-{(index + 1) % len(states)}") is None

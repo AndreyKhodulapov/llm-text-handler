@@ -53,7 +53,7 @@ HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; Docum
 HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
-`classify.py` и `main.py --graph` вызывают `DocumentClassifier.load()` один раз перед обработкой файлов. Импорт `classifier` не загружает модели.
+`classify.py` загружает классификатор перед обработкой файлов. `main.py --graph` вызывает `DocumentClassifier.load()` один раз при первом непустом документе. Импорт `classifier` не загружает модели.
 
 ## Локальный граф
 
@@ -68,6 +68,7 @@ LLM_TEMPERATURE=0
 LLM_SEED=42
 LLM_MAX_TOKENS=1024
 SELF_CHECK_THRESHOLD=0.9696914553642273
+PIPELINE_DEBUG=false
 
 JUDGE_BASE_URL=http://127.0.0.1:11434/v1
 JUDGE_MODEL=qwen3:4b
@@ -94,14 +95,31 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 
 [Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](resources/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` выполняется один запрос. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
 
-В stdout попадает массив успешных результатов с полями `summary`, `category`, `sentiment`, `key_points` и `final_answer`. В stderr видны узлы, время, результаты и причина остановки. Пример истории при отрицательном вердикте
+### Публичный ответ графа
 
-```text
-extract → classify (support / neutral) → build (example=support)
-generate (calls=1) → validate → self_check (min_entailment=0.83, threshold=0.9696914553642273, needs_judge=True)
-judge (FAIL, calls=1, issues=1) → END
-stop_reason=completed
+`main.py --graph` выводит в stdout JSON-массив с одним [PipelineResponse](schemas.py) на каждый выбранный файл. Для каталога порядок определяется сортировкой имён. Логи идут в stderr. Код выхода равен `0`, если все документы получили `DONE`, и `1` при ошибке хотя бы одного документа.
+
+| Состояние | `status` | `message_for_user` | `response` |
+|---|---|---|---|
+| Результат принят | `DONE` | Ваш запрос успешно обработан | Объект с полями `summary`, `category`, `sentiment`, `key_points` и `final_answer` |
+| Запрос в очереди, выполняется или требует ручной обработки | `PENDING` | Ваш запрос в обработке | `null` |
+| Текст пуст или содержит только пробельные символы | `VALIDATION_ERROR` | Входной текст не должен быть пустым | `null` |
+
+[RunSnapshot.to_response()](state.py) скрывает промежуточный результат до успешного завершения графа. При `PIPELINE_DEBUG=true` в сообщение добавляются этап и внутренний статус. Например, для работающего графа это `[stage=generate, status=running]`, для принятого ответа — `[stage=END, status=succeeded]`. При ошибке чтения файла этап равен `read`, при сбое загрузки классификатора — `setup`. Пример вывода при отказе Judge
+
+```json
+[
+  {
+    "status": "PENDING",
+    "message_for_user": "Ваш запрос в обработке [stage=judge, status=failed]",
+    "response": null
+  }
+]
 ```
+
+При сбое автоматической обработки `PENDING` означает, что запрос требует ручного разбора. Автоматической передачи оператору пока нет. [RunStore](run_store.py) хранит снимки только в памяти процесса. Для разбора после завершения CLI используй `--record local`.
+
+[validate_input(text)](extraction.py) выбрасывает `EmptyInputError` до создания запуска. CLI возвращает `VALIDATION_ERROR` без вызовов моделей. На шаге 7 эту же проверку нужно вызвать в FastAPI на входе `POST /runs` до постановки фоновой задачи и преобразовать `EmptyInputError` в HTTP 422 с телом `PipelineResponse`.
 
 ### Проверка ответа
 
@@ -111,14 +129,14 @@ stop_reason=completed
 
 | Условие | Переход | Вызовы Judge |
 |---|---|---|
-| `min_entailment < SELF_CHECK_THRESHOLD` | `self_check → judge → END` | 1 |
+| `min_entailment < SELF_CHECK_THRESHOLD` | `self_check → judge`, далее `END` при `PASS` | 1 |
 | `min_entailment ≥ SELF_CHECK_THRESHOLD` | `self_check → END` | 0, результат возвращается без изменений и без вердикта |
 
 Даже при высоких оценках ответ может пропустить важное условие. Фильтр не проверяет язык и не учитывает `final_answer`. На ветви `judge` модель получает исходник и все пять полей результата. Для другой модели в Python передай `judge_client_factory` в `build_pipeline`. При невалидном JSON генератора граф останавливается на `validate` до самопроверки.
 
-Judge проверяет факты, связи между ними, полноту, выполнение запроса и язык резюме, каждого пункта и ответа пользователю. Новые советы и вопросы допустимы в `final_answer`. [Схема](schemas.py) требует пустой список `issues` для `PASS` и хотя бы одно замечание для `FAIL`. Оба вердикта сохраняют исходный результат и завершают граф без повторной генерации. Вердикт и замечания остаются в истории.
+Judge проверяет факты, связи между ними, полноту, выполнение запроса и язык резюме, каждого пункта и ответа пользователю. Новые советы и вопросы допустимы в `final_answer`. [Схема](schemas.py) требует пустой список `issues` для `PASS` и хотя бы одно замечание для `FAIL`. При `PASS` граф принимает ответ. Вердикт и замечания остаются в истории.
 
-При сбое запроса (`judge_call`) или ошибке формата (`judge_format`) граф останавливается на `judge` с `stop_reason=error` без вердикта. CLI возвращает код 1. Проверенные на этапе `validate` поля остаются в записи попытки в локальном отчёте. В stdout попадают только завершённые запуски.
+При `FAIL` (`judge_rejected`), сбое запроса (`judge_call`) или ошибке формата (`judge_format`) граф останавливается на `judge` с `stop_reason=error` без повторной генерации. В локальном отчёте `attempts[].result` сохраняет кандидата после `validate` для разбора и воспроизведения экспериментов. В `results` попадают только принятые ответы в прежнем формате из пяти полей.
 
 `--record local` обновляет `experiments/local/graph_<UTC>.json` после каждого файла. В `attempts` поля `calls` и `judge_calls` считают запросы генератора и Judge соответственно. В истории `self_check` сохраняет четыре оценки в `metadata.entailment`, их минимум в `metadata.min_entailment`, порог в `metadata.threshold` и переход в `next_node`. В разделе `judge` отчёта указаны настройки судьи без ключа API. Узлы `generate` и `judge` отдельно сохраняют длительность, ошибки и доступные метаданные модели, включая расход токенов. В `judge.metadata` записаны вердикт и замечания либо `error_kind` при сбое. Храни отчёт локально, он содержит исходные тексты и сырые ответы.
 
