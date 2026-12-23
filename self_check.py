@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from extraction import ExtractedMeaning, extract_meaning
@@ -26,6 +27,36 @@ JUDGE_INSTRUCTIONS = """Ты проверяешь качество обрабо�
 
 def judge_input(source: str, result: StructuredTextResult) -> str:
     return json.dumps({"source": source, "result": result.model_dump()}, ensure_ascii=False)
+
+
+@dataclass(frozen=True)
+class NLIResult:
+    scores: dict[str, float]
+    min_entailment: float
+    threshold: float
+    needs_judge: bool
+
+
+def evaluate_nli(
+    source: str,
+    result: StructuredTextResult,
+    *,
+    entailment: Callable[[str, str], float],
+    threshold: float,
+) -> NLIResult:
+    """Score factual fields in order. Advice in final_answer is outside the NLI check."""
+    scores = {"summary": entailment(source, result.summary)}
+    for i, point in enumerate(result.key_points):
+        scores[f"key_points[{i}]"] = entailment(source, point)
+    if not all(0 <= score <= 1 for score in scores.values()):
+        raise ValueError("Некорректная оценка entailment.")
+    minimum = min(scores.values())
+    return NLIResult(
+        scores=scores,
+        min_entailment=minimum,
+        threshold=threshold,
+        needs_judge=minimum < threshold,
+    )
 
 
 @dataclass(frozen=True)

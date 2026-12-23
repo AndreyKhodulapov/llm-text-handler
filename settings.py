@@ -1,8 +1,22 @@
 import os
 from dataclasses import dataclass, field
+from math import isfinite
+from pathlib import Path
 from urllib.parse import urlsplit
 
-from llm_client import GenerationSettings, LLMClient
+from llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
+
+
+def pipeline_log_file() -> Path | None:
+    value = os.getenv("PIPELINE_LOG_FILE", "").strip()
+    return Path(value) if value else None
+
+
+def pipeline_debug() -> bool:
+    value = os.getenv("PIPELINE_DEBUG", "false").strip().lower()
+    if value not in {"true", "false"}:
+        raise ValueError("PIPELINE_DEBUG должен быть true или false.")
+    return value == "true"
 
 
 def self_check_threshold() -> float:
@@ -14,6 +28,18 @@ def self_check_threshold() -> float:
     if not 0 <= threshold <= 1:
         raise ValueError("Ожидается 0 ≤ SELF_CHECK_THRESHOLD ≤ 1.")
     return threshold
+
+
+def _graph_timeout(prefix: str, default: float) -> float:
+    name = f"{prefix}_TIMEOUT_SECONDS"
+    message = f"{name} должен быть положительным конечным числом секунд."
+    try:
+        value = float(os.getenv(name, str(default)))
+    except ValueError as exc:
+        raise ValueError(message) from exc
+    if not isfinite(value) or value <= 0:
+        raise ValueError(message)
+    return value
 
 
 def _graph_generation(prefix: str, defaults: GenerationSettings | None = None) -> GenerationSettings:
@@ -42,6 +68,7 @@ class LLMSettings:
     model: str
     reasoning_effort: str | None
     generation: GenerationSettings | None
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
 
     @classmethod
     def from_env(cls, *, graph: bool, local: bool) -> "LLMSettings":
@@ -60,6 +87,7 @@ class LLMSettings:
             model=model,
             reasoning_effort=os.getenv("LLM_REASONING_EFFORT"),
             generation=_graph_generation("LLM") if graph else None,
+            timeout_seconds=_graph_timeout("LLM", 120.0) if graph else DEFAULT_TIMEOUT_SECONDS,
         )
 
     def judge_from_env(self) -> "LLMSettings":
@@ -79,6 +107,7 @@ class LLMSettings:
             model=model,
             reasoning_effort=os.getenv("JUDGE_REASONING_EFFORT", self.reasoning_effort),
             generation=_graph_generation("JUDGE", self.generation),
+            timeout_seconds=_graph_timeout("JUDGE", self.timeout_seconds),
         )
 
     def create_client(self) -> LLMClient:
@@ -88,4 +117,5 @@ class LLMSettings:
             model=self.model,
             reasoning_effort=self.reasoning_effort,
             generation=self.generation,
+            timeout_seconds=self.timeout_seconds,
         )

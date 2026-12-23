@@ -53,7 +53,7 @@ PY
 - Python 3.12.4, OpenAI SDK 2.54.0. Ревизии BGE-M3 и RuBERT закреплены в [classifier.py](../../classifier.py).
 - Ollama 0.40.22, в контроле 0.40.25. Модель `qwen3:4b` Q4_K_M, digest `359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`. Во время генерации `/api/ps` показал контекст 4096.
 - [LLMClient](../../llm_client.py) вызывал `http://127.0.0.1:11434/v1/chat/completions`. В контроле использовался `/api/chat`. Запросы задавали `reasoning_effort=none`, `response_format=json_object`, `stream=false`, `temperature=0`, `seed=42`, `max_tokens=1024`. Размер контекста в запрос не передавали. Внешних вызовов LLM не было.
-- SHA-256 [примеров](../routing/examples.json) равен `214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582`. После приведения к порядку выборки все десять пар сообщений посимвольно совпали с сохранёнными перед изменениями. Совпала и [контрольная сумма](../routing/api.py) `2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720`.
+- SHA-256 [примеров](../../resources/examples.json) равен `214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582`. После приведения к порядку выборки все десять пар сообщений посимвольно совпали с сохранёнными перед изменениями. Совпала и [контрольная сумма](../routing/api.py) `2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720`.
 
 ## Прохождение графа
 
