@@ -6,10 +6,11 @@ from uuid import UUID, uuid4
 
 from openai import APIError
 
-from errors import ModelResponseError
 from extraction import ExtractedMeaning
 from graph import END, StepTrace, StopReason
 from llm_client import complete_with_retry
+from prompts import CorrectionFeedback
+from routing import InstructionLanguage
 from schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
 
 type RunStatus = Literal["queued", "running", "succeeded", "failed"]
@@ -41,14 +42,26 @@ class PipelineState:
     step_metadata: dict[str, object] = field(default_factory=dict)
     extracted: ExtractedMeaning | None = None
     classification: ClassificationResult | None = None
+    instruction_language: InstructionLanguage = "ru"
     prepared_prompt: PreparedPrompt | None = None
     example_key: str | None = None
+    generation_number: int = 1
+    correction_feedback: CorrectionFeedback | None = None
     raw_response: str | None = None
+    candidate: StructuredTextResult | None = None
     result: StructuredTextResult | None = None
     needs_judge: bool = False
     self_check: JudgeResult | None = None
     generation_calls: int = 0
     judge_calls: int = 0
+
+    @property
+    def can_correct(self) -> bool:
+        return self.instruction_language == "ru" and self.generation_number == 1
+
+    @property
+    def force_judge(self) -> bool:
+        return isinstance(self.correction_feedback, JudgeResult) or self.correction_feedback == "judge_format"
 
     def complete(
         self,
@@ -79,9 +92,6 @@ class PipelineState:
             return complete_with_retry(
                 lambda: client.complete(system_prompt, user_prompt), on_attempt=record_attempt,
             )
-        except ModelResponseError as exc:
-            self.step_metadata.update(error_kind=f"{role}_format", reason=exc.reason, **exc.details)
-            raise
         except APIError:
             self.step_metadata["error_kind"] = f"{role}_call"
             for key in ("reason", "retryable", "status_code"):

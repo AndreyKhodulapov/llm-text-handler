@@ -77,9 +77,8 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert ("stop_reason=error" in caplog.text) is mixed_batch
     load_classifier.assert_called_once_with()
     load_dotenv.assert_called_once_with(tmp_path / ".env")
-    assert [entry.kwargs["model"] for entry in create.call_args_list] == [
-        "test-generator", "test-judge", "test-generator", "test-generator",
-    ]
+    expected_models = ["test-generator", "test-judge"] + ["test-generator"] * (3 if mixed_batch else 2)
+    assert [entry.kwargs["model"] for entry in create.call_args_list] == expected_models
 
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     assert report_file.name.startswith("graph_")
@@ -93,7 +92,9 @@ def test_graph_cli_reports_batch_results_in_file_order(
     attempts = report["attempts"]
     assert [attempt["file"] for attempt in attempts] == ["1.txt", "2.txt", "3.txt"]
     assert len({attempt["run_id"] for attempt in attempts}) == 3
-    assert [(attempt["calls"], attempt["judge_calls"]) for attempt in attempts] == [(1, 1), (1, 0), (1, 0)]
+    assert [(attempt["calls"], attempt["judge_calls"]) for attempt in attempts] == [
+        (1, 1), (2 if mixed_batch else 1, 0), (1, 0),
+    ]
     assert [attempt["stop_reason"] for attempt in attempts] == [
         "completed", "error" if mixed_batch else "completed", "completed",
     ]
@@ -101,7 +102,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert attempts[0]["prepared"]["classification"]["category"] == "meeting"
     if mixed_batch:
         failed = attempts[1]
-        assert failed["history"][-1]["node"] == "validate"
+        assert failed["history"][-1]["node"] == "revalidate"
         assert failed["raw_response"] == "invalid JSON"
         assert failed["result"] is None
 
@@ -116,6 +117,9 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     create = sdk.return_value.chat.completions.create
     create.side_effect = [
         api_error(503), api_error(429), api_error(502), make_completion(json.dumps(generator_payload)),
+        api_error(504), api_error(408), api_error(500), make_completion('{"verdict":"FAIL","issues":["Issue"]}'),
+        api_error(503), api_error(429), api_error(502),
+        make_completion(json.dumps(generator_payload | {"summary": "Corrected"})),
         api_error(504), api_error(408), api_error(500), make_completion('{"verdict":"PASS","issues":[]}'),
     ]
 
@@ -123,11 +127,13 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
 
     output = capsys.readouterr().out
     assert json.loads(output)[0]["status"] == "DONE"
-    assert [entry.kwargs["timeout"] for entry in sdk.call_args_list] == [75.5, 30]
+    assert json.loads(output)[0]["response"]["summary"] == "Corrected"
+    assert [entry.kwargs["timeout"] for entry in sdk.call_args_list] == [75.5, 30] * 2
     assert all(entry.kwargs["max_retries"] == 0 for entry in sdk.call_args_list)
-    assert retry_sleep.call_args_list == [call(1), call(2), call(4)] * 2
-    assert create.call_count == 8
-    for start, model in [(0, "test-generator"), (4, "test-judge")]:
+    assert retry_sleep.call_args_list == [call(1), call(2), call(4)] * 4
+    assert create.call_count == 16
+    for index, model in enumerate(["test-generator", "test-judge"] * 2):
+        start = index * 4
         request = create.call_args_list[start]
         assert request.kwargs["model"] == model
         assert create.call_args_list[start:start + 4] == [request] * 4
@@ -138,10 +144,13 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     report = json.loads(raw_report)
     assert (report["timeout_seconds"], report["judge"]["timeout_seconds"]) == (75.5, 30)
     document, = report["attempts"]
-    assert (document["calls"], document["judge_calls"]) == (4, 4)
-    for node, codes in [("generate", [503, 429, 502]), ("judge", [504, 408, 500])]:
+    assert (document["calls"], document["judge_calls"]) == (8, 8)
+    for node, calls, codes in [
+        ("generate", 4, [503, 429, 502]), ("judge", 4, [504, 408, 500]),
+        ("regenerate", 8, [503, 429, 502]), ("judge_retry", 8, [504, 408, 500]),
+    ]:
         metadata = next(step["metadata"] for step in document["history"] if step["node"] == node)
-        assert metadata["calls"] == 4
+        assert metadata["calls"] == calls
         attempts = metadata["api_attempts"]
         assert [item["status_code"] for item in attempts[:-1]] == codes
         assert [item["retry_delay_seconds"] for item in attempts[:-1]] == [1, 2, 4]
@@ -162,7 +171,8 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
         bad.choices[0].finish_reason = "length"
         bad.choices[0].message.content = "Private partial response"
     create = sdk.return_value.chat.completions.create
-    create.side_effect = [make_completion(json.dumps(generator_payload)), bad] if role == "judge" else [bad]
+    outcomes = [make_completion(json.dumps(generator_payload)), bad] if role == "judge" else [bad]
+    create.side_effect = outcomes * 2
 
     assert main.main() == 1
 
@@ -172,18 +182,21 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     ]
     assert "Private partial response" not in output + caplog.text
     assert f"{role}_format reason={reason}" in caplog.text
-    assert create.call_count == (2 if role == "judge" else 1)
+    assert create.call_count == len(outcomes) * 2
+    correction = create.call_args_list[len(outcomes)].kwargs["messages"][1]["content"]
+    assert "Private partial response" not in correction
+    assert ('"previous_response"' in correction) == (role == "judge")
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     assert report["results"] == []
     attempt, = report["attempts"]
     assert attempt["stop_reason"] == "error"
     step = attempt["history"][-1]
-    assert step["node"] == ("judge" if role == "judge" else "generate")
+    assert step["node"] == ("judge_retry" if role == "judge" else "regenerate")
     metadata = step["metadata"]
     assert metadata["error_kind"] == f"{role}_format"
     assert metadata["reason"] == reason
-    assert metadata["calls"] == 1
+    assert metadata["calls"] == 2
     assert metadata["api_attempts"] == [{"attempt": 1, "status": "error", "reason": reason}]
     assert metadata["actual_model"] == f"test-{role}"
     assert "issues" not in metadata and "verdict" not in metadata
@@ -195,10 +208,9 @@ def test_graph_cli_logs_limits_without_echoing_model_data(
     input_dir, _, _, sdk = graph_cli
     for name in ("1.txt", "2.txt"):
         (input_dir / name).write_text("Private document.", encoding="utf-8")
-    sdk.return_value.chat.completions.create.side_effect = [
-        make_completion(json.dumps(generator_payload | {"summary": "PrivateSummary " * 41})),
-        make_completion(json.dumps(generator_payload | {"PrivateKey": "PrivateValue"})),
-    ]
+    too_long = make_completion(json.dumps(generator_payload | {"summary": "PrivateSummary " * 41}))
+    extra = make_completion(json.dumps(generator_payload | {"PrivateKey": "PrivateValue"}))
+    sdk.return_value.chat.completions.create.side_effect = [too_long, too_long, extra, extra]
 
     assert main.main() == 1
 
@@ -300,6 +312,8 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     create.side_effect = [
         make_completion('{"summary":"Hidden","key_points":["a","b","c"],"helpful_response":"Rejected"}'),
         make_completion('{"verdict":"FAIL","issues":["Private issue"]}'),
+        make_completion('{"summary":"Hidden again","key_points":["a","b","c"],"helpful_response":"Rejected"}'),
+        make_completion('{"verdict":"FAIL","issues":["Private issue"]}'),
         make_completion('{"summary":"Accepted","key_points":["a","b","c"],"helpful_response":"Ready"}'),
     ]
 
@@ -309,7 +323,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     assert [row["status"] for row in results] == ["VALIDATION_ERROR", "PENDING", "PENDING", "DONE"]
     assert [row["message_for_user"] for row in results] == [
         "Входной текст не должен быть пустым",
-        "Ваш запрос в обработке [stage=judge, status=failed]",
+        "Ваш запрос в обработке [stage=judge_retry, status=failed]",
         "Ваш запрос в обработке [stage=read, status=failed]",
         "Ваш запрос успешно обработан [stage=END, status=succeeded]",
     ]
@@ -320,7 +334,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     assert "Private issue" not in caplog.text
     load_classifier.assert_called_once_with()
     assert load_classifier.return_value.classify.call_count == 2
-    assert create.call_count == 3
+    assert create.call_count == 5
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     assert report["results"] == [results[-1]["response"]]
@@ -328,6 +342,6 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     for attempt in (blank, unreadable):
         assert "run_id" not in attempt
         assert attempt["calls"] == attempt["judge_calls"] == 0
-    assert rejected["result"]["summary"] == "Hidden"
+    assert rejected["result"] is None
     assert rejected["history"][-1]["metadata"]["issues"] == ["Private issue"]
     assert accepted["stop_reason"] == "completed"

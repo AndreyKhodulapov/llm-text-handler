@@ -6,7 +6,6 @@ import pytest
 import nodes
 from errors import EmptyInputError, ModelResponseError
 from extraction import validate_input
-from prompts import build_fallback_prompt
 from schemas import StructuredTextResult
 from state import PipelineState
 
@@ -79,7 +78,7 @@ def test_self_check_records_nli_and_diagnostics(
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
-    state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     classifier = make_classifier(scores=[0.8, 0.9, 0.4, 0.7])
 
     nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
@@ -101,7 +100,7 @@ def test_diagnostic_error_preserves_nli_route(
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
-    state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     classifier = make_classifier(scores=[0.9, score, 0.9, 0.9])
     monkeypatch.setattr(nodes, "compare_sets", Mock(side_effect=ValueError("number too long")))
 
@@ -118,23 +117,26 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
-    state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     answer = {"verdict": verdict, "issues": ["Исправьте число."] if verdict == "FAIL" else []}
     judge = make_client(json.dumps(answer), model="test-judge")
     factory = Mock(return_value=judge)
 
+    nodes.judge(state, client_factory=factory)
     if verdict == "FAIL":
-        with pytest.raises(ValueError, match="Judge отклонил ответ"):
-            nodes.judge(state, client_factory=factory)
         assert state.step_metadata["error_kind"] == "judge_rejected"
+        assert state.correction_feedback == state.self_check
+        assert state.force_judge
+        assert state.result is None
     else:
-        nodes.judge(state, client_factory=factory)
+        assert state.correction_feedback is None
+        assert state.result == state.candidate
 
     factory.assert_called_once_with()
     judge.complete.assert_called_once()
     system_prompt, user_prompt = judge.complete.call_args.args
     assert '"verdict":"PASS"' in system_prompt
-    assert json.loads(user_prompt) == {"source": source_text, "result": state.result.model_dump()}
+    assert json.loads(user_prompt) == {"source": source_text, "result": state.candidate.model_dump()}
     assert state.self_check.model_dump() == answer
     assert state.step_metadata["verdict"] == verdict
     assert state.step_metadata["issues"] == answer["issues"]
@@ -158,12 +160,14 @@ def test_invalid_judge_output_has_no_invented_verdict_or_issues(
 ):
     state = PipelineState(source_text)
     nodes.extract(state)
-    state.result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     judge = make_client(response)
 
-    with pytest.raises(ModelResponseError):
-        nodes.judge(state, client_factory=lambda: judge)
+    nodes.judge(state, client_factory=lambda: judge)
 
+    assert state.correction_feedback == "judge_format"
+    assert state.force_judge
+    assert state.result is None
     assert state.self_check is None
     assert state.step_metadata["error_kind"] == "judge_format"
     assert state.step_metadata["reason"] == reason
@@ -183,9 +187,11 @@ def test_validation_records_schema_defects(change, reason, field, source_text, l
     nodes.extract(state)
     nodes.build(state, instruction_language="ru")
     state.raw_response = json.dumps(generator_payload | change)
-    with pytest.raises(ModelResponseError):
-        nodes.validate(state)
-    assert state.result is None
+    nodes.validate(state)
+    assert isinstance(state.correction_feedback, ModelResponseError)
+    assert state.correction_feedback.reason == reason
+    assert state.candidate is state.result is None
+    assert not state.force_judge
     assert state.step_metadata["error_kind"] == "generator_format"
     assert state.step_metadata["reason"] == reason
     assert state.step_metadata.get("field") == field
@@ -203,12 +209,14 @@ def test_corrective_generation_reuses_labels_and_v2_validation(
     original = state.prepared_prompt
     bad = json.dumps(generator_payload | {"key_points": ["a", "b"]})
     nodes.generate(state, client_factory=lambda: make_client(bad))
-    with pytest.raises(ModelResponseError) as error:
-        nodes.validate(state)
-
-    state.prepared_prompt = build_fallback_prompt(
-        original, feedback=error.value, previous_response=state.raw_response,
-    )
+    nodes.validate(state)
+    nodes.build_fallback(state)
+    assert state.generation_number == 2
+    assert state.raw_response is state.candidate is state.result is None
+    assert not state.can_correct
+    assert not state.force_judge
+    with pytest.raises(ValueError, match="Нет доступного исправления"):
+        nodes.build_fallback(state)
     if too_long:
         generator_payload["helpful_response"] = "слово " * 61
     generator = make_client(json.dumps(generator_payload))
@@ -230,7 +238,8 @@ def test_corrective_generation_reuses_labels_and_v2_validation(
         assert state.result is None
     else:
         nodes.validate(state)
-        assert state.result.model_dump() == {
+        assert state.result is None
+        assert state.candidate.model_dump() == {
             "summary": generator_payload["summary"],
             "key_points": generator_payload["key_points"],
             "final_answer": generator_payload["helpful_response"],
