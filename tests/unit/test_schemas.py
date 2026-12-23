@@ -5,7 +5,30 @@ from pydantic import ValidationError
 
 from errors import ModelResponseError
 from prompts import example_block
-from schemas import JudgeResult, LegacyTextResult, PipelineResponse, StructuredTextResult, TextResult
+from schemas import JudgeResult, LegacyTextResult, PipelineResponse, StructuredTextResult, TextResult, parse_model_json
+
+
+@pytest.mark.parametrize(("schema", "raw"), [
+    (TextResult, '{"summary":"same","summary":"same"}'),
+    (TextResult, r'{"summary":"first","summ\u0061ry":"second"}'),
+    (JudgeResult, '{"verdict":"PASS","verdict":"PASS","issues":[]}'),
+    (JudgeResult, r'{"verdict":"PASS","issues":[],"\u0069ssues":[]}'),
+    (JudgeResult, '{"verdict":"PASS","issues":["Private"],"issues":[]}'),
+    (JudgeResult, '{"verdict":"FAIL","issues":["Private"],"verdict":"PASS","issues":[]}'),
+    (TextResult, '{"PrivateKey":"PrivateValue","PrivateKey":null}'),
+])
+def test_model_json_rejects_repeated_decoded_keys(schema, raw):
+    with pytest.raises(ModelResponseError) as error:
+        parse_model_json(schema, raw)
+    assert error.value.reason == "duplicate_key"
+    assert error.value.details == {}
+    assert "Private" not in str(error.value)
+
+
+def test_model_json_preserves_pydantic_rejection_of_unpaired_surrogate():
+    with pytest.raises(ModelResponseError) as error:
+        parse_model_json(JudgeResult, r'{"verdict":"FAIL","issues":["\ud800"]}')
+    assert error.value.reason == "json_invalid"
 
 
 @pytest.mark.parametrize("field", ["status", "message_for_user", "response"])

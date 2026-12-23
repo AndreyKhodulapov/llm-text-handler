@@ -56,6 +56,7 @@ class PipelineState:
     self_check: JudgeResult | None = None
     generation_calls: int = 0
     judge_calls: int = 0
+    on_attempt: Callable[[str, int, dict[str, object]], None] | None = field(default=None, repr=False)
 
     @property
     def can_correct(self) -> bool:
@@ -90,6 +91,8 @@ class PipelineState:
             else:
                 self.generation_calls += 1
                 self.step_metadata["calls"] = self.generation_calls
+            if self.on_attempt is not None:
+                self.on_attempt(role, self.generation_number, attempt)
 
         try:
             return complete_with_retry(
@@ -121,6 +124,8 @@ class RunSnapshot:
     def failure_reason(self) -> str | None:
         if self.status != "failed":
             return None
+        if not self.history or not self.history[-1].error:
+            return "execution_error"
         return str(self.history[-1].metadata.get("error_kind", "execution_error"))
 
     def to_response(self, *, debug: bool = False) -> PipelineResponse:

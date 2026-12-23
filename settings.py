@@ -1,9 +1,15 @@
 import os
 from dataclasses import dataclass, field
 from math import isfinite
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
+
+
+def pipeline_log_file() -> Path | None:
+    value = os.getenv("PIPELINE_LOG_FILE", "").strip()
+    return Path(value) if value else None
 
 
 def pipeline_debug() -> bool:

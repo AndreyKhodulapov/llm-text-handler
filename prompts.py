@@ -184,6 +184,7 @@ _FORMAT_HINTS = {
     "no_choices": "Модель не вернула ни одного варианта ответа. Сформируй полный JSON.",
     "truncated_response": "Ответ обрезан по лимиту токенов. Ответь короче и заверши JSON.",
     "json_invalid": "Невалидный JSON. Верни один корректный JSON-объект.",
+    "duplicate_key": "В JSON повторяется имя поля. Верни каждое обязательное поле ровно один раз.",
     "model_type": "На верхнем уровне JSON должен быть объект.",
     "extra_forbidden": "В ответе есть лишние поля. Оставь только summary, key_points и helpful_response.",
     "string_type": "Значение {field} должно быть непустой строкой.",
@@ -240,6 +241,8 @@ def build_fallback_prompt(
     data: dict[str, object] = {}
     if isinstance(feedback, ModelResponseError):
         data["reason"] = _generator_hint(feedback)
+        if feedback.reason == "duplicate_key":
+            previous_response = None
     elif isinstance(feedback, JudgeResult):
         if feedback.verdict != "FAIL":
             raise ValueError("Для исправления нужен отрицательный вердикт Judge.")

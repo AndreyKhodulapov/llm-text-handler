@@ -1,3 +1,4 @@
+import json
 from typing import Annotated, Literal, Self
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
@@ -141,10 +142,21 @@ def format_validation_error(exc: ValidationError) -> str:
     return ". ".join(messages)
 
 
+def _check_unique_keys(pairs: list[tuple[str, object]]) -> None:
+    if len({key for key, _ in pairs}) != len(pairs):
+        raise ModelResponseError("duplicate_key", "В JSON повторяется имя поля.")
+
+
 def parse_model_json[T: BaseSchema](schema: type[T], response: str) -> T:
     """Only validation of model-supplied JSON counts as a response defect."""
+    response = require_content(response)
+    # Inspect decoded names before mapping. Leave value parsing and JSON validation to Pydantic.
     try:
-        return schema.model_validate_json(require_content(response))
+        json.loads(response, object_pairs_hook=_check_unique_keys, parse_int=str)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        raise ModelResponseError("json_invalid", _VALIDATION_MESSAGES["json_invalid"]) from exc
+    try:
+        return schema.model_validate_json(response)
     except ValidationError as exc:
         first = exc.errors(include_input=False, include_url=False)[0]
         # An unknown key may itself contain arbitrary text from the response.

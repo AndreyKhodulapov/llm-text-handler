@@ -10,7 +10,7 @@ from openai import APITimeoutError
 
 from errors import ModelResponseError
 from graph import END
-from main import _log_run
+from main import _execute_graph
 from pipeline import build_pipeline
 from run_store import RunStore
 from state import PipelineState, RunContext
@@ -20,6 +20,7 @@ BASE_PATH = ["extract", "classify", "build", "generate", "validate", "self_check
 RETRY_PATH = ["build_fallback", "regenerate", "revalidate", "self_check_retry"]
 PASS = '{"verdict":"PASS","issues":[]}'
 FAIL = '{"verdict":"FAIL","issues":["Unclear facts"]}'
+DUPLICATE = r'{"verdict":"FAIL","issues":["Private"],"ver\u0064ict":"PASS","issues":[]}'
 
 
 def test_full_document_path_skips_judge_at_threshold(
@@ -92,8 +93,8 @@ def test_first_judge_pass_publishes_candidate_only_at_end(
     assert state.result.final_answer == generator_payload["helpful_response"]
 
 
-@pytest.mark.parametrize("first", [FAIL, "invalid JSON"], ids=["rejected", "judge-format"])
-@pytest.mark.parametrize("second", [PASS, FAIL, "invalid JSON"], ids=["pass", "fail", "invalid"])
+@pytest.mark.parametrize("first", [FAIL, "invalid JSON", DUPLICATE], ids=["rejected", "judge-format", "duplicate"])
+@pytest.mark.parametrize("second", [PASS, FAIL, "invalid JSON", DUPLICATE], ids=["pass", "fail", "invalid", "duplicate"])
 def test_judge_failure_requires_new_judgment_even_at_high_nli(
     first, second, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
@@ -130,7 +131,8 @@ def test_judge_failure_requires_new_judgment_even_at_high_nli(
         assert feedback["issues"] == ["Unclear facts"]
     else:
         assert previous.metadata["error_kind"] == "judge_format"
-        assert previous.metadata["reason"] == "json_invalid"
+        assert previous.metadata["reason"] == ("duplicate_key" if first == DUPLICATE else "json_invalid")
+        assert "Private" not in fallback_prompt
         assert "issues" not in feedback and "issues" not in previous.metadata
 
     last = snapshot.history[-1]
@@ -156,19 +158,20 @@ def test_judge_failure_requires_new_judgment_even_at_high_nli(
         else:
             assert state.self_check is None
             assert last.metadata["error_kind"] == "judge_format"
-            assert last.metadata["reason"] == "json_invalid"
+            assert last.metadata["reason"] == ("duplicate_key" if second == DUPLICATE else "json_invalid")
             assert "issues" not in last.metadata and "verdict" not in last.metadata
 
 
 @pytest.mark.parametrize("defect", [
     "empty_response", "no_choices", "truncated_response", "json_invalid",
-    "missing", "extra_forbidden", "string_type", "word_limit",
+    "missing", "extra_forbidden", "string_type", "word_limit", "duplicate_key",
 ])
 def test_corrected_generation_at_threshold_skips_judge(
     defect, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
     invalid = {
         "json_invalid": "bad JSON",
+        "duplicate_key": '{"PrivateKey":"PrivateValue","PrivateKey":null}',
         "missing": "{}",
         "extra_forbidden": json.dumps(generator_payload | {"extra": True}),
         "string_type": json.dumps(generator_payload | {"summary": 0}),
@@ -201,7 +204,11 @@ def test_corrected_generation_at_threshold_skips_judge(
     initial, correction = [entry.args[1] for entry in generator.complete.call_args_list]
     assert correction.startswith(initial)
     data = json.loads(correction.removeprefix(initial))
-    assert data.get("previous_response") == invalid.get(defect)
+    if defect == "duplicate_key":
+        assert "ровно один раз" in data["reason"]
+        assert "Private" not in correction and "previous_response" not in data
+    else:
+        assert data.get("previous_response") == invalid.get(defect)
     assert "Private details" not in correction
 
 
@@ -235,6 +242,7 @@ def test_generator_correction_uses_normal_nli_route_and_spends_only_correction(
 
 @pytest.mark.parametrize(("failure", "message", "reason"), [
     ("invalid_json", "невалидный JSON", "json_invalid"),
+    ("duplicate_key", "повторяется", "duplicate_key"),
     ("missing_field", "helpful_response", "missing"),
     ("word_limit", "summary: допустимо не более 40 слов, получено 41", "word_limit"),
 ])
@@ -244,6 +252,8 @@ def test_repeated_invalid_generation_stops_at_revalidate(
     if failure == "missing_field":
         del generator_payload["helpful_response"]
         response = json.dumps(generator_payload)
+    elif failure == "duplicate_key":
+        response = '{"summary":"Private",' + json.dumps(generator_payload)[1:]
     elif failure == "word_limit":
         response = json.dumps(generator_payload | {"summary": "слово " * 41})
     else:
@@ -487,8 +497,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
     def run(item):
         index, source = item
         state = PipelineState(source, context=RunContext(user_id=f"user-{index}"))
-        graph.run(state, on_update=store.save)
-        _log_run(state, store.get(state.context.run_id, state.context.user_id))
+        _execute_graph(graph, state, store)
         return state
 
     with caplog.at_level(logging.INFO), ThreadPoolExecutor(max_workers=len(texts)) as pool:
@@ -506,7 +515,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
     for index, (state, status) in enumerate(zip(states, ["succeeded", "failed", "succeeded"], strict=True)):
         run_id = state.context.run_id
         lines = [line for line in caplog.messages if f"run_id={run_id}" in line]
-        nodes = [dict(pair.split("=", 1) for pair in line.split()) for line in lines if "event=node" in line]
+        nodes = [dict(pair.split("=", 1) for pair in line.split()) for line in lines if "event=node " in line]
         assert [item["node"] for item in nodes] == [step.node for step in state.history]
         for item, step in zip(nodes, state.history, strict=True):
             assert float(item["duration_ms"]) >= 0 and item["outcome"]

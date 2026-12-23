@@ -1,6 +1,19 @@
+from pathlib import Path
+
 import pytest
 
-from settings import LLMSettings, pipeline_debug
+from settings import LLMSettings, pipeline_debug, pipeline_log_file
+
+
+@pytest.mark.parametrize(("value", "expected"), [
+    (None, None), ("", None), ("  ", None), (" logs/pipeline.log ", Path("logs/pipeline.log")),
+])
+def test_pipeline_log_file(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("PIPELINE_LOG_FILE", raising=False)
+    else:
+        monkeypatch.setenv("PIPELINE_LOG_FILE", value)
+    assert pipeline_log_file() == expected
 
 
 @pytest.mark.parametrize(("value", "expected"), [(None, False), ("false", False), (" True ", True)])

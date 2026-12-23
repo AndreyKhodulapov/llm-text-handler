@@ -118,6 +118,8 @@ def test_runtime_failure_is_traced_and_reported(failure):
     (step,) = state.history
     assert step.node == "work"
     assert step.error == "RuntimeError: test failure"
+    assert step.error_type == "RuntimeError"
+    assert step.error_stage == ("operation" if failure == "operation" else "transition")
     assert step.result is None
     assert step.next_node is None
     assert step.transition_reason == "error"

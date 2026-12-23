@@ -18,6 +18,8 @@ class StepTrace:
     next_node: str | None
     transition_reason: Literal["fixed_edge", "conditional_edge", "error"]
     metadata: dict[str, object] = field(default_factory=dict)
+    error_type: str | None = None
+    error_stage: Literal["operation", "transition"] | None = None
 
 
 class GraphState(Protocol):
@@ -96,8 +98,9 @@ class PipelineGraph[State: GraphState]:
         state: State,
         *,
         on_update: Callable[[State, str | None], None] | None = None,
+        on_step: Callable[[StepTrace], None] | None = None,
     ) -> State:
-        """Report the active node before each operation and the final state on exit."""
+        """Publish active and final states via on_update and each completed trace via on_step."""
         self._validate()
         state.history = []
         state.stop_reason = None
@@ -108,9 +111,12 @@ class PipelineGraph[State: GraphState]:
             if on_update is not None:
                 on_update(state, name)
             error = None
+            error_type = None
+            stage = "operation"
             start = perf_counter()
             try:
                 self._nodes[name](state)
+                stage = "transition"
                 if name in self._conditions:
                     if_true, if_false = self._edges[name]
                     next_node = if_true if self._conditions[name](state) else if_false
@@ -120,7 +126,8 @@ class PipelineGraph[State: GraphState]:
                     reason = "fixed_edge"
             except Exception as exc:
                 state.step_result = None
-                error = f"{type(exc).__name__}: {exc}"
+                error_type = type(exc).__name__
+                error = f"{error_type}: {exc}"
                 next_node = None
                 reason = "error"
 
@@ -132,7 +139,11 @@ class PipelineGraph[State: GraphState]:
                 next_node=next_node,
                 transition_reason=reason,
                 metadata=deepcopy(state.step_metadata),
+                error_type=error_type,
+                error_stage=stage if error else None,
             ))
+            if on_step is not None:
+                on_step(state.history[-1])
             if next_node is None:
                 state.stop_reason = "error"
                 break

@@ -37,7 +37,9 @@ def complete_with_retry(
             attempt["status"] = "success"
             return response
         finally:
-            on_attempt(attempt)
+            # An interrupted request has no outcome. Never mask the interrupt in a callback.
+            if attempt:
+                on_attempt(attempt)
         sleep(delay)
 
 
