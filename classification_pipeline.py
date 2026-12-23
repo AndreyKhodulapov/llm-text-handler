@@ -10,11 +10,8 @@ def render_prompt(
     *,
     example_key: str | None = None,
     instruction_language: InstructionLanguage = "en",
-    number_guidance: bool = False,
 ) -> PreparedPrompt:
-    prompt = build_v2_routed(
-        classification, instruction_language=instruction_language, number_guidance=number_guidance
-    )
+    prompt = build_v2_routed(classification, instruction_language=instruction_language)
     return PreparedPrompt(
         classification=classification,
         system_prompt=prompt.system_prompt + (example_for(example_key) if example_key else ""),

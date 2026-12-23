@@ -37,19 +37,12 @@ def score_pair(model, tokenizer, source, hypothesis):
     return score
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--probes", action="store_true", required=True, help="Оценить искусственные пары")
-    parser.parse_args()
-    cases = list(probes())
-
+def load_model():
     import torch
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     torch.set_num_threads(1)
     torch.set_num_interop_threads(1)
-    print(f"{CATEGORY_MODEL} {CATEGORY_REVISION} | CPU | 1 поток | батч 1")
-    started = perf_counter()
     options = dict(revision=CATEGORY_REVISION, local_files_only=True)
     tokenizer = AutoTokenizer.from_pretrained(CATEGORY_MODEL, **options)
     model = AutoModelForSequenceClassification.from_pretrained(
@@ -57,6 +50,20 @@ def main():
     ).cpu().eval()
     if set(model.config.label2id) != {"entailment", "not_entailment"}:
         raise ValueError(f"Неожиданные метки BGE-M3: {model.config.label2id}")
+    return model, tokenizer
+
+
+def main():
+    import torch
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--probes", action="store_true", required=True, help="Оценить искусственные пары")
+    parser.parse_args()
+    cases = list(probes())
+
+    print(f"{CATEGORY_MODEL} {CATEGORY_REVISION} | CPU | 1 поток | батч 1")
+    started = perf_counter()
+    model, tokenizer = load_model()
     print(f"Загрузка модели и токенизатора: {perf_counter() - started:.3f} с")
 
     deltas = []

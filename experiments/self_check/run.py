@@ -52,7 +52,7 @@ class Row:
     answer: str
 
 
-def load(graph):
+def annotated_responses(graph):
     annotations = json.loads((HERE / "annotations.json").read_text(encoding="utf-8"))
     for report, notes in annotations.items():
         if report.startswith("graph_") != graph:
@@ -71,12 +71,17 @@ def load(graph):
             result = record["result"] if graph else record
             if len(result["key_points"]) != 3 or note["label"] not in LABELS:
                 raise ValueError(f"{report} / {doc}")
-            source = (ROOT / "sample_inputs" / f"{doc}.txt").read_text(encoding="utf-8")
-            answer = " ".join([result["summary"], *result["key_points"]])
-            expected = "en" if doc == "english_request" else "ru"
-            has_example = "Пример входа" in record["prepared"]["system_prompt"] if graph else None
-            yield Row(report, doc, note["label"], note["language"] != expected,
-                      measure(source, answer), has_example, source, answer)
+            yield report, doc, note, record, result
+
+
+def load(graph):
+    for report, doc, note, record, result in annotated_responses(graph):
+        source = (ROOT / "sample_inputs" / f"{doc}.txt").read_text(encoding="utf-8")
+        answer = " ".join([result["summary"], *result["key_points"]])
+        expected = "en" if doc == "english_request" else "ru"
+        has_example = "Пример входа" in record["prepared"]["system_prompt"] if graph else None
+        yield Row(report, doc, note["label"], note["language"] != expected,
+                  measure(source, answer), has_example, source, answer)
 
 
 @dataclass(frozen=True)

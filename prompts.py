@@ -150,7 +150,6 @@ def build_v2_routed(
     classification: ClassificationResult,
     *,
     instruction_language: InstructionLanguage = "en",
-    number_guidance: bool = False,
 ) -> Prompt:
     """Build a document-specific V2 prompt from the local classification."""
     instructions = select_instructions(classification, instruction_language=instruction_language)
@@ -162,14 +161,6 @@ def build_v2_routed(
         category_instructions=instructions.category_instructions,
         sentiment_instructions=instructions.sentiment_instructions,
     )
-    if number_guidance:
-        guidance += "\n\n" + (
-            "Если упоминаешь число, дату, процент или диапазон, скопируй значение из исходного текста "
-            "без изменений. Сохрани единицы измерения и проверь, к какому факту относится значение."
-            if instruction_language == "ru"
-            else "When citing a number, date, percentage or range, copy the value exactly as written "
-            "in the input. Preserve the units and check which fact the value refers to."
-        )
     return Prompt(
         system_prompt=base.system_prompt + "\n\n" + guidance,
         user_template=base.user_template,

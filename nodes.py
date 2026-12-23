@@ -27,9 +27,7 @@ def classify(state: PipelineState, *, classifier: DocumentClassifier) -> None:
     state.step_metadata = labels.model_dump()
 
 
-def build(
-    state: PipelineState, *, instruction_language: InstructionLanguage, number_guidance: bool = False
-) -> None:
+def build(state: PipelineState, *, instruction_language: InstructionLanguage) -> None:
     if state.extracted is None or state.classification is None:
         raise ValueError("Для промпта нужны исходный текст и метки.")
     state.example_key = select_example(state.classification)
@@ -38,12 +36,10 @@ def build(
         state.classification,
         example_key=state.example_key,
         instruction_language=instruction_language,
-        number_guidance=number_guidance,
     )
     state.step_metadata = {
         "example_key": state.example_key,
         "instruction_language": instruction_language,
-        "number_guidance": number_guidance,
     }
     state.step_result = f"v2_routed, example={state.example_key or '—'}"
 
