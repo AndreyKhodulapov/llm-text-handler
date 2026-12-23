@@ -46,6 +46,8 @@ class PipelineState:
     prepared_prompt: PreparedPrompt | None = None
     example_key: str | None = None
     generation_number: int = 1
+    # Only --record local retains previous prompts and generator outputs.
+    generations: list[dict[str, object]] | None = field(default=None, repr=False)
     correction_feedback: CorrectionFeedback | None = None
     raw_response: str | None = None
     candidate: StructuredTextResult | None = None
@@ -72,6 +74,7 @@ class PipelineState:
         role: Literal["generator", "judge"],
     ) -> str:
         """Each operation owns its client and records even unsuccessful calls."""
+        self.step_metadata.update(role=role, generation_number=self.generation_number)
         client = client_factory()
         attempts: list[dict[str, object]] = []
         self.step_metadata["api_attempts"] = attempts
@@ -113,6 +116,12 @@ class RunSnapshot:
     stop_reason: StopReason | None
     result: StructuredTextResult | None
     error: str | None
+
+    @property
+    def failure_reason(self) -> str | None:
+        if self.status != "failed":
+            return None
+        return str(self.history[-1].metadata.get("error_kind", "execution_error"))
 
     def to_response(self, *, debug: bool = False) -> PipelineResponse:
         """Only a successfully completed run can publish its candidate."""

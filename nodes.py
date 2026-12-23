@@ -84,10 +84,18 @@ def generate(state: PipelineState, *, client_factory: Callable[[], GenerationCli
     except ModelResponseError as exc:
         _format_failure(state, exc, "generator")
         return
+    finally:
+        if state.generations is not None:
+            state.generations.append({
+                "generation_number": state.generation_number,
+                "prepared": prompt.model_dump(),
+                "raw_response": state.raw_response,
+            })
     state.step_result = f"calls={state.generation_calls}, chars={len(state.raw_response)}"
 
 
 def validate(state: PipelineState) -> None:
+    state.step_metadata["generation_number"] = state.generation_number
     if state.raw_response is None or state.prepared_prompt is None:
         raise ValueError("Нет ответа модели или промпта.")
     try:
@@ -101,6 +109,7 @@ def validate(state: PipelineState) -> None:
 
 
 def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshold: float) -> None:
+    state.step_metadata["generation_number"] = state.generation_number
     if state.extracted is None or state.candidate is None:
         raise ValueError("Для проверки нужны исходный текст и результат.")
     nli = evaluate_nli(
@@ -108,7 +117,8 @@ def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshol
     )
     state.needs_judge = state.force_judge or nli.needs_judge
     state.step_metadata.update(
-        entailment=nli.scores, min_entailment=nli.min_entailment, threshold=nli.threshold
+        entailment=nli.scores, min_entailment=nli.min_entailment, threshold=nli.threshold,
+        route="forced_judge" if state.force_judge else "low_nli" if nli.needs_judge else "nli_pass",
     )
     state.step_result = (
         f"min_entailment={nli.min_entailment}, threshold={nli.threshold}, needs_judge={state.needs_judge}"
@@ -128,7 +138,8 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
     payload = judge_input(state.extracted.text, state.candidate)
     try:
         response = state.complete(JUDGE_INSTRUCTIONS, payload, client_factory=client_factory, role="judge")
-        state.step_metadata["raw_response"] = response
+        if state.generations is not None:
+            state.step_metadata["raw_response"] = response
         check = parse_model_json(JudgeResult, response)
     except ModelResponseError as exc:
         _format_failure(state, exc, "judge")

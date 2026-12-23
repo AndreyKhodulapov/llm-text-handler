@@ -107,6 +107,7 @@ def test_diagnostic_error_preserves_nli_route(
     nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
 
     assert state.needs_judge is needs_judge
+    assert state.step_metadata["route"] == ("low_nli" if needs_judge else "nli_pass")
     assert state.step_metadata["min_entailment"] == score
     assert state.step_metadata["diagnostic_error"] == "number too long"
 
@@ -139,6 +140,9 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
     assert json.loads(user_prompt) == {"source": source_text, "result": state.candidate.model_dump()}
     assert state.self_check.model_dump() == answer
     assert state.step_metadata["verdict"] == verdict
+    assert state.step_metadata["generation_number"] == 1
+    assert state.step_metadata["role"] == "judge"
+    assert "raw_response" not in state.step_metadata
     assert state.step_metadata["issues"] == answer["issues"]
     assert state.step_metadata["actual_model"] == "test-judge"
     assert state.step_metadata["usage"] == judge.usage

@@ -63,3 +63,20 @@ def test_accepted_result_is_isolated_from_state_and_readers():
     snapshot.result.key_points[0] = "changed snapshot"
     latest = store.get(state.context.run_id, state.context.user_id)
     assert latest.result.key_points[0] == "first"
+
+
+def test_failure_reason_only_describes_the_terminal_step():
+    state = PipelineState("Private source", stop_reason="error")
+    state.history = [
+        StepTrace("judge", 1, "FAIL", None, "build_fallback", "conditional_edge",
+                  {"error_kind": "judge_rejected", "issues": ["Private issue"]}),
+        StepTrace("build_fallback", 2, None, "ValueError: Private error", None, "error"),
+    ]
+    store = RunStore()
+    store.save(state, None)
+    snapshot = store.get(state.context.run_id, state.context.user_id)
+    assert snapshot.failure_reason == "execution_error"
+    assert snapshot.to_response(debug=True).model_dump() == {
+        "status": "PENDING", "response": None,
+        "message_for_user": "Ваш запрос в обработке [stage=build_fallback, status=failed]",
+    }

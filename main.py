@@ -2,6 +2,7 @@ import argparse
 import json
 import logging
 import os
+from contextlib import ExitStack
 from dataclasses import asdict
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -20,7 +21,7 @@ from routing import InstructionLanguage
 from run_store import RunStore
 from schemas import PipelineResponse
 from settings import LLMSettings, pipeline_debug
-from state import PipelineState
+from state import PipelineState, RunSnapshot
 from utils import read_document
 
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -33,32 +34,63 @@ def _write_report(output: Path, report: dict) -> None:
     temporary.replace(output)
 
 
-def _graph_attempt(path: Path, state: PipelineState) -> dict:
+def _graph_attempt(path: Path, state: PipelineState, snapshot: RunSnapshot) -> dict:
+    history = [asdict(step) for step in snapshot.history]
+    for step in history:
+        # SDK and runtime exceptions may echo credentials. Structured details live in metadata.
+        if step["error"] and step["metadata"].get("error_kind") not in ("generator_format", "judge_format"):
+            step["error"] = step["error"].partition(":")[0]
     return {
         "file": path.name, "run_id": str(state.context.run_id),
         "calls": state.generation_calls, "judge_calls": state.judge_calls,
-        "stop_reason": state.stop_reason,
-        "history": [asdict(step) for step in state.history],
+        "status": snapshot.status, "stop_reason": snapshot.stop_reason,
+        "last_node": snapshot.history[-1].node, "failure_reason": snapshot.failure_reason,
+        "generations": state.generations,
+        "history": history,
         "prepared": state.prepared_prompt.model_dump() if state.prepared_prompt else None,
         "raw_response": state.raw_response,
         "result": state.result.model_dump() if state.result else None,
     }
 
 
-def _log_run(path: Path, state: PipelineState) -> None:
-    for step in state.history:
-        outcome = step.result
-        if step.error:
-            # Exception messages can include the entire request or model response.
-            outcome = step.metadata.get("error_kind") or step.error.partition(":")[0]
-            for key in ("reason", "field", "limit", "actual", "status_code", "retryable"):
-                if key in step.metadata:
-                    outcome += f" {key}={step.metadata[key]}"
-        logger.log(
-            logging.ERROR if step.error else logging.INFO,
-            "%s %s %.1f ms — %s", path.name, step.node, step.duration_ms, outcome,
+def _log_event(level: int, **fields: object) -> None:
+    logger.log(level, " ".join(f"{key}={value}" for key, value in fields.items() if value is not None))
+
+
+def _log_run(state: PipelineState, snapshot: RunSnapshot) -> None:
+    # Only project known fields. Trace results, exceptions and diagnostics may contain document data.
+    run_id = snapshot.context.run_id
+    for step in snapshot.history:
+        meta = step.metadata
+        context = dict(run_id=run_id, node=step.node, generation_number=meta.get("generation_number"))
+        for attempt in meta.get("api_attempts", []):
+            usage = attempt.get("usage", {})
+            _log_event(
+                logging.WARNING if attempt["status"] == "error" else logging.INFO,
+                event="api_attempt", **context, role=meta["role"], attempt=attempt["attempt"],
+                status=attempt["status"], reason=attempt.get("reason"), status_code=attempt.get("status_code"),
+                retryable=attempt.get("retryable"), retry_delay_seconds=attempt.get("retry_delay_seconds"),
+                prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"),
+                reasoning_tokens=usage.get("reasoning_tokens"),
+            )
+        kind = meta.get("error_kind") or ("execution_error" if step.error else None)
+        level = logging.ERROR if step.error else logging.WARNING if kind else logging.INFO
+        _log_event(
+            level, event="node", **context, duration_ms=round(step.duration_ms, 3),
+            outcome="failed" if step.error else "correction" if kind else "success",
+            error_kind=kind, reason=meta.get("reason"), field=meta.get("field"),
+            limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
+            retryable=meta.get("retryable"), verdict=meta.get("verdict"), route=meta.get("route"),
+            min_entailment=meta.get("min_entailment"), threshold=meta.get("threshold"),
+            transition_reason=step.transition_reason, next_node=step.next_node or "none",
         )
-    logger.info("%s stop_reason=%s", path.name, state.stop_reason)
+    _log_event(
+        logging.ERROR if snapshot.status == "failed" else logging.INFO,
+        event="run_finished", run_id=run_id, status=snapshot.status, public_status=snapshot.to_response().status,
+        stop_reason=snapshot.stop_reason, last_node=snapshot.history[-1].node, failure_reason=snapshot.failure_reason,
+        generations=sum(step.metadata.get("role") == "generator" for step in snapshot.history),
+        generator_calls=state.generation_calls, judge_calls=state.judge_calls,
+    )
 
 
 def run_local_graph(
@@ -120,7 +152,7 @@ def run_local_graph(
                     classifier = DocumentClassifier.load()
                 except (ImportError, OSError, RuntimeError, ValueError) as exc:
                     logger.error("Ошибка загрузки классификатора (%s)", type(exc).__name__)
-                    setup_error = str(exc)
+                    setup_error = type(exc).__name__
                 else:
                     graph = build_pipeline(
                         classifier, settings.create_client,
@@ -131,18 +163,19 @@ def run_local_graph(
                 error = setup_error
                 public = PipelineResponse.pending(stage="setup", status="failed", debug=debug)
             else:
-                state = graph.run(PipelineState(text=text), on_update=store.save)
-                _log_run(path, state)
+                state = PipelineState(text=text, generations=[] if record else None)
+                graph.run(state, on_update=store.save)
                 snapshot = store.get(state.context.run_id, state.context.user_id)
                 if snapshot is None:
                     raise RuntimeError("Отсутствует итоговый снимок запуска.")
+                _log_run(state, snapshot)
                 public = snapshot.to_response(debug=debug)
         responses.append(public)
         if record:
             if state is None:
                 attempts.append({"file": path.name, "error": error, "calls": 0, "judge_calls": 0})
             else:
-                attempts.append(_graph_attempt(path, state))
+                attempts.append(_graph_attempt(path, state, snapshot))
             if public.response is not None:
                 results.append(public.response.model_dump())
             _write_report(output, report)
@@ -193,11 +226,19 @@ def main() -> int:
         parser.error(str(exc))
 
     if args.graph:
-        try:
-            return run_local_graph(paths, settings, record=bool(args.record))
-        except (ImportError, OSError, RuntimeError, ValueError) as exc:
-            logger.error("Не удалось запустить граф или сохранить отчёт: %s", exc)
-            return 1
+        # OPENAI_LOG=debug can expose full prompts via the SDK's request logger.
+        with ExitStack() as stack:
+            for name in ("openai", "httpx", "httpcore"):
+                sdk_logger = logging.getLogger(name)
+                stack.callback(sdk_logger.setLevel, sdk_logger.level)
+                sdk_logger.setLevel(max(logging.WARNING, sdk_logger.getEffectiveLevel()))
+            stack.callback(logger.setLevel, logger.level)
+            logger.setLevel(logging.INFO)
+            try:
+                return run_local_graph(paths, settings, record=bool(args.record))
+            except (ImportError, OSError, RuntimeError, ValueError) as exc:
+                logger.error("Не удалось запустить граф или сохранить отчёт (%s)", type(exc).__name__)
+                return 1
 
     version = os.getenv("PROMPT_VERSION", "v0").strip()
     if version not in PROMPTS:

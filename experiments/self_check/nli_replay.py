@@ -64,8 +64,8 @@ def check_history(rows):
 
 def judge_outcome(history, doc):
     """Return the recorded Judge outcome and only the time spent in that node."""
-    steps = {step["node"]: step for step in history}
-    step = steps.get("judge") or steps.get("self_check")
+    checks = {"judge", "judge_retry", "self_check", "self_check_retry"}
+    step = next((item for item in reversed(history) if item["node"] in checks), None)
     if step is None:
         raise ValueError(f"Для {doc} отсутствует сохранённая проверка")
 
@@ -75,7 +75,7 @@ def judge_outcome(history, doc):
     if outcome:
         return outcome, step["duration_ms"]
     failed = step.get("error") or step.get("transition_reason") == "error"
-    if step["node"] == "judge":
+    if step["node"] in ("judge", "judge_retry"):
         if failed:
             return "judge_error", step["duration_ms"]
         raise ValueError(f"Для {doc} отсутствует вердикт или ошибка Judge")
@@ -101,11 +101,13 @@ def graph_responses(report_path, review_path):
     print(f"{report_path.name} · {len(valid)}/{len(attempts)} валидных ответов · без результата: {excluded}")
     for attempt in valid:
         doc = Path(attempt["file"]).stem
-        _, marker, document = attempt["prepared"]["user_prompt"].partition("\n<user_input>\n")
-        end = "\n</user_input>"
-        if not marker or not document.endswith(end):
+        generations = attempt.get("generations")
+        prepared = generations[0]["prepared"] if generations else attempt["prepared"]
+        _, marker, document = prepared["user_prompt"].partition("\n<user_input>\n")
+        # Reports predating generations may only have the corrective prompt.
+        source, end, suffix = document.rpartition("\n</user_input>")
+        if not marker or not end or (suffix and not suffix.startswith("\n\n{")):
             raise ValueError(f"В сохранённом промпте {doc} отсутствует блок исходного текста")
-        source = document.removesuffix(end)
         result = StructuredTextResult.model_validate(attempt["result"]).model_dump()
         judge, judge_ms = judge_outcome(attempt["history"], doc)
         yield doc, source, result, labels[doc], judge, judge_ms

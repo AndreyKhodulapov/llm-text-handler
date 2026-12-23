@@ -1,4 +1,5 @@
 import json
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import Mock, call
@@ -9,6 +10,7 @@ from openai import APITimeoutError
 
 from errors import ModelResponseError
 from graph import END
+from main import _log_run
 from pipeline import build_pipeline
 from run_store import RunStore
 from state import PipelineState, RunContext
@@ -112,6 +114,8 @@ def test_judge_failure_requires_new_judgment_even_at_high_nli(
     classifier.classify.assert_called_once_with(source_text)
     assert classifier.entailment.call_count == 8
     assert snapshot.history[-2].metadata["min_entailment"] == 0.9
+    assert snapshot.history[-2].metadata["route"] == "forced_judge"
+    assert state.generations is None
     assert [json.loads(entry.args[1])["result"]["summary"] for entry in judge.complete.call_args_list] == [
         generator_payload["summary"], "Corrected summary",
     ]
@@ -261,6 +265,7 @@ def test_repeated_invalid_generation_stops_at_revalidate(
     assert "retryable" not in step.metadata
     if failure == "word_limit":
         assert step.metadata == {
+            "generation_number": 2,
             "error_kind": "generator_format", "reason": "word_limit", "field": "summary", "limit": 40, "actual": 41,
         }
     snapshot = store.get(state.context.run_id, state.context.user_id)
@@ -445,7 +450,7 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
 
 
 def test_parallel_runs_keep_results_and_failures_separate(
-    make_classifier, make_client, graph_threshold, api_error, retry_sleep,
+    make_classifier, make_client, graph_threshold, api_error, retry_sleep, caplog,
 ):
     texts = ("Document one.", "Document two.", "Document three.")
     barrier = Barrier(len(texts), timeout=5)
@@ -475,9 +480,11 @@ def test_parallel_runs_keep_results_and_failures_separate(
     def run(item):
         index, source = item
         state = PipelineState(source, context=RunContext(user_id=f"user-{index}"))
-        return graph.run(state, on_update=store.save)
+        graph.run(state, on_update=store.save)
+        _log_run(state, store.get(state.context.run_id, state.context.user_id))
+        return state
 
-    with ThreadPoolExecutor(max_workers=len(texts)) as pool:
+    with caplog.at_level(logging.INFO), ThreadPoolExecutor(max_workers=len(texts)) as pool:
         states = list(pool.map(run, enumerate(texts)))
 
     assert len({state.context.run_id for state in states}) == len(texts)
@@ -491,6 +498,15 @@ def test_parallel_runs_keep_results_and_failures_separate(
     ]
     for index, (state, status) in enumerate(zip(states, ["succeeded", "failed", "succeeded"], strict=True)):
         run_id = state.context.run_id
+        lines = [line for line in caplog.messages if f"run_id={run_id}" in line]
+        nodes = [dict(pair.split("=", 1) for pair in line.split()) for line in lines if "event=node" in line]
+        assert [item["node"] for item in nodes] == [step.node for step in state.history]
+        for item, step in zip(nodes, state.history, strict=True):
+            assert float(item["duration_ms"]) >= 0 and item["outcome"]
+            assert item["transition_reason"] == step.transition_reason
+            assert item["next_node"] == (step.next_node or "none")
+        assert sum("event=api_attempt" in line for line in lines) == state.generation_calls + state.judge_calls
+        assert f"status={status}" in lines[-1]
         snapshot = store.get(run_id, user_id=f"user-{index}")
         assert snapshot.status == status
         assert snapshot.to_response().status == ("PENDING" if index == 1 else "DONE")
@@ -498,5 +514,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
         assert snapshot.result == state.result
         assert snapshot.history == tuple(state.history)
         assert store.get(run_id, user_id=f"user-{(index + 1) % len(states)}") is None
+    assert all(text not in caplog.text for text in (*texts, "invalid JSON", "Private API error"))
+    assert "prompt_tokens=10" in caplog.text and "completion_tokens=5" in caplog.text
     judge.complete.assert_called_once()
     assert json.loads(judge.complete.call_args.args[1])["source"] == texts[2]

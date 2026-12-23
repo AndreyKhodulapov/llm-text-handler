@@ -2,9 +2,12 @@ import json
 import logging
 import os
 import sys
+from functools import partial
 from unittest.mock import Mock, call
 
+import httpx
 import pytest
+from openai import OpenAI
 
 import main
 
@@ -115,15 +118,20 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "75.5")
     monkeypatch.setenv("JUDGE_TIMEOUT_SECONDS", "30")
     create = sdk.return_value.chat.completions.create
+    passed = make_completion('{"verdict":"PASS","issues":[]}')
+    passed.usage = Mock()
+    passed.usage.model_dump.return_value = {"prompt_tokens": 55, "completion_tokens": 8}
+    passed.usage.completion_tokens_details.reasoning_tokens = 3
     create.side_effect = [
         api_error(503), api_error(429), api_error(502), make_completion(json.dumps(generator_payload)),
         api_error(504), api_error(408), api_error(500), make_completion('{"verdict":"FAIL","issues":["Issue"]}'),
         api_error(503), api_error(429), api_error(502),
         make_completion(json.dumps(generator_payload | {"summary": "Corrected"})),
-        api_error(504), api_error(408), api_error(500), make_completion('{"verdict":"PASS","issues":[]}'),
+        api_error(504), api_error(408), api_error(500), passed,
     ]
 
-    assert main.main() == 0
+    with caplog.at_level(logging.INFO):
+        assert main.main() == 0
 
     output = capsys.readouterr().out
     assert json.loads(output)[0]["status"] == "DONE"
@@ -145,6 +153,33 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     assert (report["timeout_seconds"], report["judge"]["timeout_seconds"]) == (75.5, 30)
     document, = report["attempts"]
     assert (document["calls"], document["judge_calls"]) == (8, 8)
+    assert document["status"] == "succeeded" and document["failure_reason"] is None
+    first, second = document["generations"]
+    assert [first["generation_number"], second["generation_number"]] == [1, 2]
+    assert first["prepared"]["user_prompt"].endswith("Document 1.\n</user_input>")
+    assert json.loads(first["raw_response"]) == generator_payload
+    assert second["prepared"] == document["prepared"]
+    assert second["raw_response"] == document["raw_response"]
+    assert json.loads(second["raw_response"])["summary"] == "Corrected"
+    checks = [s["metadata"] for s in document["history"] if s["node"].startswith("judge")]
+    assert [(m["generation_number"], m["verdict"]) for m in checks] == [(1, "FAIL"), (2, "PASS")]
+    assert all(json.loads(m["raw_response"])["verdict"] == m["verdict"] for m in checks)
+    lines = [line for line in caplog.messages if f'run_id={document["run_id"]}' in line]
+    calls = [dict(item.split("=", 1) for item in line.split()) for line in lines if "event=api_attempt" in line]
+    assert len(calls) == 16
+    assert [c["attempt"] for c in calls] == ["1", "2", "3", "4"] * 4
+    assert [c.get("retry_delay_seconds") for c in calls] == ["1", "2", "4", None] * 4
+    assert [c["status"] for c in calls] == ["error", "error", "error", "success"] * 4
+    assert [c["generation_number"] for c in calls] == ["1"] * 8 + ["2"] * 8
+    assert [c["role"] for c in calls] == (["generator"] * 4 + ["judge"] * 4) * 2
+    assert calls[0]["status_code"] == "503" and calls[0]["reason"] == "APIStatusError"
+    assert [calls[-1][key] for key in ("prompt_tokens", "completion_tokens", "reasoning_tokens")] == ["55", "8", "3"]
+    assert all("prompt_tokens" not in item for item in calls[:-1])
+    assert "judge_rejected" in caplog.text and "next_node=build_fallback" in caplog.text
+    assert "route=low_nli" in caplog.text and "route=forced_judge" in caplog.text
+    assert "status=succeeded" in lines[-1] and "public_status=DONE" in lines[-1]
+    assert "generator_calls=8" in lines[-1] and "judge_calls=8" in lines[-1]
+    assert all(value not in caplog.text for value in ("Document 1.", "Issue", "Corrected", "dummy-cli-key"))
     for node, calls, codes in [
         ("generate", 4, [503, 429, 502]), ("judge", 4, [504, 408, 500]),
         ("regenerate", 8, [503, 429, 502]), ("judge_retry", 8, [504, 408, 500]),
@@ -154,7 +189,10 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
         attempts = metadata["api_attempts"]
         assert [item["status_code"] for item in attempts[:-1]] == codes
         assert [item["retry_delay_seconds"] for item in attempts[:-1]] == [1, 2, 4]
-        assert attempts[-1] == {"attempt": 4, "status": "success"}
+        success = {"attempt": 4, "status": "success"}
+        if node == "judge_retry":
+            success["usage"] = {"prompt_tokens": 55, "completion_tokens": 8, "reasoning_tokens": 3}
+        assert attempts[-1] == success
 
 
 @pytest.mark.parametrize("role", ["generator", "judge"])
@@ -191,6 +229,10 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     assert report["results"] == []
     attempt, = report["attempts"]
     assert attempt["stop_reason"] == "error"
+    assert attempt["status"] == "failed" and attempt["failure_reason"] == f"{role}_format"
+    assert len(attempt["generations"]) == 2
+    if role == "generator":
+        assert all(item["raw_response"] is None for item in attempt["generations"])
     step = attempt["history"][-1]
     assert step["node"] == ("judge_retry" if role == "judge" else "regenerate")
     metadata = step["metadata"]
@@ -343,5 +385,60 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
         assert "run_id" not in attempt
         assert attempt["calls"] == attempt["judge_calls"] == 0
     assert rejected["result"] is None
+    assert rejected["failure_reason"] == "judge_rejected" and rejected["last_node"] == "judge_retry"
     assert rejected["history"][-1]["metadata"]["issues"] == ["Private issue"]
     assert accepted["stop_reason"] == "completed"
+
+
+@pytest.mark.parametrize("failure", [401, 503, "execution"])
+def test_failed_run_logs_safe_reason_without_recording(
+    failure, graph_cli, api_error, monkeypatch, capsys, caplog, tmp_path,
+):
+    input_dir, _, _, sdk = graph_cli
+    monkeypatch.setattr(sys, "argv", ["main.py", "--graph", str(input_dir)])
+    monkeypatch.setenv("PIPELINE_DEBUG", "true")
+    (input_dir / "1.txt").write_text("Private input", encoding="utf-8")
+    error = ValueError("Private dummy-cli-key") if failure == "execution" else api_error(failure)
+    sdk.return_value.chat.completions.create.side_effect = error
+    with caplog.at_level(logging.INFO):
+        assert main.main() == 1
+    output = capsys.readouterr().out
+    assert not (tmp_path / "experiments").exists()
+    assert "Private" not in output + caplog.text and "dummy-cli-key" not in output + caplog.text
+    assert json.loads(output)[0]["response"] is None
+    assert "stage=generate, status=failed" in output
+    end = caplog.messages[-1]
+    assert "status=failed" in end and "public_status=PENDING" in end and "last_node=generate" in end
+    reason = "execution_error" if failure == "execution" else "generator_call"
+    assert f"failure_reason={reason}" in end
+    assert f"generator_calls={4 if failure == 503 else 1}" in end
+
+
+def test_graph_report_failure_does_not_log_exception_text(graph_cli, monkeypatch, caplog, make_completion):
+    input_dir, _, _, sdk = graph_cli
+    (input_dir / "1.txt").write_text("Document", encoding="utf-8")
+    sdk.return_value.chat.completions.create.return_value = make_completion("invalid")
+    monkeypatch.setattr(main, "_write_report", Mock(side_effect=OSError("Private dummy-cli-key")))
+    assert main.main() == 1
+    assert "OSError" in caplog.text and "Private" not in caplog.text
+
+
+def test_sdk_debug_and_api_error_cannot_expose_request_or_key(graph_cli, monkeypatch, caplog, capsys, tmp_path):
+    input_dir, _, _, _ = graph_cli
+    (input_dir / "1.txt").write_text("Private document", encoding="utf-8")
+    monkeypatch.setenv("PIPELINE_DEBUG", "true")
+
+    def reject(request):
+        assert request.headers["authorization"] == "Bearer dummy-cli-key"
+        return httpx.Response(401, json={"error": {"message": "Private error using dummy-cli-key"}})
+
+    with httpx.Client(transport=httpx.MockTransport(reject)) as client:
+        monkeypatch.setattr("llm_client.OpenAI", partial(OpenAI, http_client=client))
+        with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger="openai"):
+            assert main.main() == 1
+            assert logging.getLogger("openai").level == logging.DEBUG
+    output = capsys.readouterr().out
+    assert "Private" not in output + caplog.text
+    assert "status_code=401" in caplog.text
+    report, = (tmp_path / "experiments/local").iterdir()
+    assert "dummy-cli-key" not in output + caplog.text + report.read_text(encoding="utf-8")
