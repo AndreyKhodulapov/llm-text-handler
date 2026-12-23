@@ -16,6 +16,27 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
+## Тесты
+
+После установки основных зависимостей выполни из корня проекта
+
+```sh
+python -m pip install -r requirements-test.txt
+python -m pytest
+python -m pytest --cov --cov-report=term-missing
+```
+
+Основной набор использует подставные модели и временные файлы. Для запуска тестов сеть, Ollama, API-ключи и кэш моделей не нужны.
+
+Проверки экспериментов можно запустить отдельно
+
+```sh
+python -m unittest experiments.routing.test_api experiments.self_check.test_nli_replay
+HF_HUB_OFFLINE=1 python -m unittest experiments.graph.test_parallel
+```
+
+Последняя команда использует кэшированные токенизаторы BGE-M3 и RuBERT и пропускает проверки, если их нет в кэше. Прогоны с реальными моделями описаны ниже.
+
 ## Загрузка локальных моделей
 
 [DocumentClassifier](classifier.py) загружает на CPU две модели и их токенизаторы. [BGE-M3](https://huggingface.co/MoritzLaurer/bge-m3-zeroshot-v2.0) определяет категорию и намерение, [RuBERT-base](https://huggingface.co/seara/rubert-base-cased-russian-sentiment) — тональность. Для каждой пары весов и токенизатора в коде закреплена ревизия из [экспериментов E7 и E6](experiments/classification/experiments.md#e5e8).
