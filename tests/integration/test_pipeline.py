@@ -179,16 +179,21 @@ def test_corrected_generation_at_threshold_skips_judge(
     judge_factory = Mock()
     classifier = make_classifier(scores=[graph_threshold] * 4)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=judge_factory)
+    store = RunStore()
 
-    state = graph.run(PipelineState(source_text))
+    state = graph.run(PipelineState(source_text), on_update=store.save)
 
     first_path = BASE_PATH[:-1] if defect in invalid else BASE_PATH[:-2]
-    assert [step.node for step in state.history] == [*first_path, *RETRY_PATH]
-    failed = state.history[len(first_path) - 1]
+    snapshot = store.get(state.context.run_id, state.context.user_id)
+    assert [step.node for step in snapshot.history] == [*first_path, *RETRY_PATH]
+    failed = snapshot.history[len(first_path) - 1]
     assert failed.next_node == "build_fallback" and failed.error is None
     assert failed.metadata["reason"] == defect
-    assert state.stop_reason == "completed"
-    assert state.result.summary == generator_payload["summary"]
+    assert snapshot.history[-1].next_node == END
+    assert snapshot.stop_reason == "completed"
+    public = snapshot.to_response()
+    assert public.status == "DONE" and public.response == state.result
+    assert public.response.summary == generator_payload["summary"]
     assert (state.generation_calls, state.judge_calls) == (2, 0)
     classifier.classify.assert_called_once_with(source_text)
     assert classifier.entailment.call_count == 4
@@ -217,11 +222,13 @@ def test_generator_correction_uses_normal_nli_route_and_spends_only_correction(
     assert (state.generation_calls, state.judge_calls) == (2, 1)
     snapshot = store.get(state.context.run_id, state.context.user_id)
     if verdict == FAIL:
-        assert state.stop_reason == "error"
+        assert snapshot.stop_reason == "error" and snapshot.status == "failed"
         assert snapshot.current_node == "judge_retry"
         assert snapshot.to_response().status == "PENDING"
+        assert snapshot.to_response().response is None
         assert snapshot.result is None
     else:
+        assert snapshot.stop_reason == "completed"
         assert snapshot.to_response().status == "DONE"
         assert snapshot.result.summary == generator_payload["summary"]
 
