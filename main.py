@@ -85,11 +85,13 @@ def run_local_graph(
             "model": settings.model,
             "reasoning_effort": settings.reasoning_effort,
             "generation": settings.generation,
+            "timeout_seconds": settings.timeout_seconds,
             "judge": {
                 "base_url": judge_settings.base_url,
                 "model": judge_settings.model,
                 "reasoning_effort": judge_settings.reasoning_effort,
                 "generation": judge_settings.generation,
+                "timeout_seconds": judge_settings.timeout_seconds,
             },
             "started_at": started.isoformat(), "version": "v2_routed",
             "instruction_language": instruction_language,

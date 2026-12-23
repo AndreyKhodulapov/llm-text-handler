@@ -4,8 +4,8 @@ from threading import Barrier
 from unittest.mock import Mock, call
 
 import pytest
-from httpx import Request, Response
-from openai import APIStatusError, APITimeoutError
+from httpx import Request
+from openai import APITimeoutError
 
 from graph import END
 from pipeline import build_pipeline
@@ -65,8 +65,6 @@ def test_full_document_path_skips_judge_at_threshold(
         pytest.param('{"verdict":"FAIL","issues":["Unclear facts"]}', "error", "failed", "FAIL", "judge_rejected",
                      id="judge-rejected"),
         pytest.param("invalid JSON", "error", "failed", None, "judge_format", id="bad-judge-json-keeps-candidate"),
-        pytest.param(APITimeoutError(request=Request("POST", "http://localhost:11434/v1")),
-                     "error", "failed", None, "judge_call", id="judge-timeout"),
     ],
 )
 def test_judge_path_publishes_only_accepted_candidate(
@@ -99,8 +97,6 @@ def test_judge_path_publishes_only_accepted_candidate(
         assert state.self_check is None
     if error_kind:
         assert step.metadata["error_kind"] == error_kind
-        if error_kind == "judge_call":
-            assert step.metadata["retryable"] is True
         if error_kind == "judge_format":
             assert step.metadata["reason"] == "json_invalid"
             assert "issues" not in step.metadata and "verdict" not in step.metadata
@@ -108,7 +104,7 @@ def test_judge_path_publishes_only_accepted_candidate(
         assert snapshot.current_node == "judge"
         assert snapshot.error == step.error
         expected_error = {
-            "judge_rejected": "Judge отклонил ответ", "judge_format": "невалидный JSON", "judge_call": "APITimeoutError",
+            "judge_rejected": "Judge отклонил ответ", "judge_format": "невалидный JSON",
         }
         assert expected_error[error_kind] in snapshot.error
         assert snapshot.to_response().model_dump() == {
@@ -126,18 +122,15 @@ def test_judge_path_publishes_only_accepted_candidate(
         assert snapshot.error is None
 
 
-@pytest.mark.parametrize(("failure", "failed_node", "message", "reason"), [
-    ("invalid_json", "validate", "невалидный JSON", "json_invalid"),
-    ("missing_field", "validate", "helpful_response", "missing"),
-    ("word_limit", "validate", "summary: допустимо не более 40 слов, получено 41", "word_limit"),
-    ("timeout", "generate", "APITimeoutError", "APITimeoutError"),
+@pytest.mark.parametrize(("failure", "message", "reason"), [
+    ("invalid_json", "невалидный JSON", "json_invalid"),
+    ("missing_field", "helpful_response", "missing"),
+    ("word_limit", "summary: допустимо не более 40 слов, получено 41", "word_limit"),
 ])
-def test_generator_failure_ends_the_run_after_one_call(
-    failure, failed_node, message, reason, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+def test_invalid_generation_ends_the_run_after_one_call(
+    failure, message, reason, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
-    if failure == "timeout":
-        response = APITimeoutError(request=Request("POST", "http://localhost:11434/v1"))
-    elif failure == "missing_field":
+    if failure == "missing_field":
         del generator_payload["helpful_response"]
         response = json.dumps(generator_payload)
     elif failure == "word_limit":
@@ -159,36 +152,73 @@ def test_generator_failure_ends_the_run_after_one_call(
     classifier.entailment.assert_not_called()
     judge_factory.assert_not_called()
     step = state.history[-1]
-    assert step.node == failed_node
+    assert step.node == "validate"
     assert step.next_node is None
     assert state.history[3].metadata["calls"] == 1
     assert message in step.error
     assert step.metadata["reason"] == reason
-    if failure == "timeout":
-        assert step.metadata["error_kind"] == "generator_call"
-        assert step.metadata["retryable"] is True
-    else:
-        assert step.metadata["error_kind"] == "generator_format"
-        assert "retryable" not in step.metadata
+    assert step.metadata["error_kind"] == "generator_format"
+    assert "retryable" not in step.metadata
     if failure == "word_limit":
         assert step.metadata == {
             "error_kind": "generator_format", "reason": "word_limit", "field": "summary", "limit": 40, "actual": 41,
         }
     snapshot = store.get(state.context.run_id, state.context.user_id)
-    assert (snapshot.status, snapshot.current_node, snapshot.result) == ("failed", failed_node, None)
+    assert (snapshot.status, snapshot.current_node, snapshot.result) == ("failed", "validate", None)
     assert snapshot.to_response().status == "PENDING"
     assert snapshot.to_response().response is None
 
 
 @pytest.mark.parametrize("node", ["generate", "judge"])
-@pytest.mark.parametrize("status", [401, 503])
-def test_api_failure_records_retry_policy_without_repeating_call(
-    node, status, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+@pytest.mark.parametrize("failures", range(4))
+def test_transient_failure_recovers_in_same_node(
+    node, failures, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+    api_error, retry_sleep,
 ):
-    response = Response(status, request=Request("POST", "http://localhost"))
-    error = APIStatusError("API error", response=response, body=None)
-    generator = make_client(error if node == "generate" else json.dumps(generator_payload))
-    judge = make_client(error)
+    errors = [api_error(503) for _ in range(failures)]
+    generator = make_client(*(errors if node == "generate" else []), json.dumps(generator_payload))
+    judge = make_client(*(errors if node == "judge" else []), '{"verdict":"PASS","issues":[]}')
+    generate_factory = Mock(return_value=generator)
+    judge_factory = Mock(return_value=judge)
+    classifier = make_classifier(scores=[0.4] * 4)
+    graph = build_pipeline(classifier, generate_factory, judge_client_factory=judge_factory)
+    store = RunStore()
+
+    state = graph.run(PipelineState(source_text), on_update=store.save)
+
+    snapshot = store.get(state.context.run_id, state.context.user_id)
+    assert snapshot.to_response().status == "DONE"
+    assert [step.node for step in snapshot.history] == [*BASE_PATH, "judge"]
+    classifier.classify.assert_called_once_with(source_text)
+    generate_factory.assert_called_once_with()
+    judge_factory.assert_called_once_with()
+    calls = failures + 1
+    assert (state.generation_calls, state.judge_calls) == ((calls, 1) if node == "generate" else (1, calls))
+    client = generator if node == "generate" else judge
+    assert client.complete.call_args_list == [client.complete.call_args] * calls
+    assert retry_sleep.call_args_list == [call(1), call(2), call(4)][:failures]
+    metadata = next(step.metadata for step in snapshot.history if step.node == node)
+    assert metadata["calls"] == calls
+    assert not {"reason", "error_kind", "retryable", "status_code"} & metadata.keys()
+    attempts = metadata["api_attempts"]
+    assert [entry["attempt"] for entry in attempts] == list(range(1, calls + 1))
+    assert [entry["retry_delay_seconds"] for entry in attempts[:-1]] == [1, 2, 4][:failures]
+    assert attempts[-1] == {"attempt": calls, "status": "success", "usage": client.usage}
+
+
+@pytest.mark.parametrize("node", ["generate", "judge"])
+@pytest.mark.parametrize("status", [401, 503, "timeout"])
+def test_api_failure_records_final_error_and_stops_at_failed_node(
+    node, status, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+    api_error, retry_sleep,
+):
+    calls = 1 if status == 401 else 4
+    errors = [
+        APITimeoutError(request=Request("POST", "http://localhost")) if status == "timeout" else api_error(status)
+        for _ in range(calls)
+    ]
+    generator = make_client(*errors) if node == "generate" else make_client(json.dumps(generator_payload))
+    judge = make_client(*errors)
     classifier = make_classifier(scores=[0.4] * 4)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
     store = RunStore()
@@ -198,12 +228,23 @@ def test_api_failure_records_retry_policy_without_repeating_call(
     step = state.history[-1]
     assert step.node == node
     assert step.metadata["error_kind"] == ("judge_call" if node == "judge" else "generator_call")
-    assert step.metadata["retryable"] is (status == 503)
-    assert step.metadata["status_code"] == status
+    assert step.metadata["retryable"] is (status != 401)
+    assert step.metadata.get("status_code") == (None if status == "timeout" else status)
+    assert step.metadata["reason"] == type(errors[-1]).__name__
+    assert step.metadata["calls"] == len(step.metadata["api_attempts"]) == calls
+    assert all(entry["status"] == "error" for entry in step.metadata["api_attempts"])
+    assert "retry_delay_seconds" not in step.metadata["api_attempts"][-1]
+    assert retry_sleep.call_args_list == [call(1), call(2), call(4)][:calls - 1]
     assert state.stop_reason == "error"
-    assert (state.generation_calls, state.judge_calls) == (1, int(node == "judge"))
+    assert (state.generation_calls, state.judge_calls) == ((calls, 0) if node == "generate" else (1, calls))
+    assert (generator.complete.call_count, judge.complete.call_count) == (state.generation_calls, state.judge_calls)
+    if node == "generate":
+        classifier.entailment.assert_not_called()
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.status == "failed"
+    assert snapshot.current_node == node
+    assert snapshot.error == step.error
+    assert f"stage={node}, status=failed" in snapshot.to_response(debug=True).message_for_user
     assert snapshot.to_response().status == "PENDING"
     assert snapshot.to_response().response is None
 
@@ -247,21 +288,27 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
     factory.assert_not_called()
 
 
-def test_parallel_runs_keep_results_and_failures_separate(make_classifier, make_client, graph_threshold):
+def test_parallel_runs_keep_results_and_failures_separate(
+    make_classifier, make_client, graph_threshold, api_error, retry_sleep,
+):
     texts = ("Document one.", "Document two.", "Document three.")
     barrier = Barrier(len(texts), timeout=5)
     classifier = make_classifier()
     classifier.entailment.side_effect = lambda source, claim: 0.4 if source == texts[2] else 0.9
 
-    def respond(system, user):
-        source = user.split("<user_input>\n", 1)[1].split("\n</user_input>", 1)[0]
-        barrier.wait()
-        if source == texts[1]:
-            return "invalid JSON"
-        return json.dumps({"summary": source, "key_points": ["one", "two", "three"], "helpful_response": source})
-
     def create_generator():
         client = make_client()
+
+        def respond(system, user):
+            source = user.split("<user_input>\n", 1)[1].split("\n</user_input>", 1)[0]
+            if client.complete.call_count == 1:
+                barrier.wait()
+                if source == texts[2]:
+                    raise api_error(503)
+            if source == texts[1]:
+                return "invalid JSON"
+            return json.dumps({"summary": source, "key_points": ["one", "two", "three"], "helpful_response": source})
+
         client.complete.side_effect = respond
         return client
 
@@ -279,7 +326,9 @@ def test_parallel_runs_keep_results_and_failures_separate(make_classifier, make_
 
     assert len({state.context.run_id for state in states}) == len(texts)
     assert [state.stop_reason for state in states] == ["completed", "error", "completed"]
-    assert [(state.generation_calls, state.judge_calls) for state in states] == [(1, 0), (1, 0), (1, 1)]
+    assert [(state.generation_calls, state.judge_calls) for state in states] == [(1, 0), (1, 0), (2, 1)]
+    assert [len(state.history[3].metadata["api_attempts"]) for state in states] == [1, 1, 2]
+    retry_sleep.assert_called_once_with(1)
     assert [state.result.final_answer if state.result else None for state in states] == [texts[0], None, texts[2]]
     assert [[step.node for step in state.history] for state in states] == [
         BASE_PATH, BASE_PATH[:-1], [*BASE_PATH, "judge"],

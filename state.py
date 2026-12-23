@@ -4,11 +4,12 @@ from datetime import UTC, datetime
 from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
-from openai import APIError, APIStatusError
+from openai import APIError
 
-from errors import ModelResponseError, is_retryable_api_error
+from errors import ModelResponseError
 from extraction import ExtractedMeaning
 from graph import END, StepTrace, StopReason
+from llm_client import complete_with_retry
 from schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
 
 type RunStatus = Literal["queued", "running", "succeeded", "failed"]
@@ -59,27 +60,36 @@ class PipelineState:
     ) -> str:
         """Each operation owns its client and records even unsuccessful calls."""
         client = client_factory()
-        if role == "judge":
-            self.judge_calls += 1
-            calls = self.judge_calls
-        else:
-            self.generation_calls += 1
-            calls = self.generation_calls
+        attempts: list[dict[str, object]] = []
+        self.step_metadata["api_attempts"] = attempts
+
+        def record_attempt(attempt: dict[str, object]) -> None:
+            attempt["attempt"] = len(attempts) + 1
+            if client.usage is not None:
+                attempt["usage"] = client.usage.copy()
+            attempts.append(attempt)
+            if role == "judge":
+                self.judge_calls += 1
+                self.step_metadata["calls"] = self.judge_calls
+            else:
+                self.generation_calls += 1
+                self.step_metadata["calls"] = self.generation_calls
+
         try:
-            return client.complete(system_prompt, user_prompt)
+            return complete_with_retry(
+                lambda: client.complete(system_prompt, user_prompt), on_attempt=record_attempt,
+            )
         except ModelResponseError as exc:
             self.step_metadata.update(error_kind=f"{role}_format", reason=exc.reason, **exc.details)
             raise
-        except APIError as exc:
-            self.step_metadata.update(
-                error_kind=f"{role}_call", reason=type(exc).__name__, retryable=is_retryable_api_error(exc),
-            )
-            if isinstance(exc, APIStatusError):
-                self.step_metadata["status_code"] = exc.status_code
+        except APIError:
+            self.step_metadata["error_kind"] = f"{role}_call"
+            for key in ("reason", "retryable", "status_code"):
+                if key in attempts[-1]:
+                    self.step_metadata[key] = attempts[-1][key]
             raise
         finally:
             self.step_metadata.update(client.metadata)
-            self.step_metadata["calls"] = calls
             if client.usage is not None:
                 self.step_metadata["usage"] = client.usage
 

@@ -2,9 +2,27 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from httpx import Request, Response
+from openai import APIStatusError
 
 from classifier import DocumentClassifier
 from schemas import ClassificationResult
+
+
+@pytest.fixture(autouse=True)
+def retry_sleep(monkeypatch):
+    sleep = Mock()
+    monkeypatch.setattr("llm_client.sleep", sleep)
+    return sleep
+
+
+@pytest.fixture
+def api_error():
+    def make(status):
+        response = Response(status, request=Request("POST", "http://localhost:11434/v1"))
+        return APIStatusError("Private API error", response=response, body=None)
+
+    return make
 
 
 @pytest.fixture

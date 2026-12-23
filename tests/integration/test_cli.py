@@ -2,7 +2,7 @@ import json
 import logging
 import os
 import sys
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -106,6 +106,48 @@ def test_graph_cli_reports_batch_results_in_file_order(
         assert failed["result"] is None
 
 
+def test_graph_cli_retries_both_roles_with_independent_limits(
+    graph_cli, monkeypatch, make_completion, generator_payload, tmp_path, capsys, caplog, api_error, retry_sleep,
+):
+    input_dir, _, _, sdk = graph_cli
+    (input_dir / "1.txt").write_text("Document 1.", encoding="utf-8")
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "75.5")
+    monkeypatch.setenv("JUDGE_TIMEOUT_SECONDS", "30")
+    create = sdk.return_value.chat.completions.create
+    create.side_effect = [
+        api_error(503), api_error(429), api_error(502), make_completion(json.dumps(generator_payload)),
+        api_error(504), api_error(408), api_error(500), make_completion('{"verdict":"PASS","issues":[]}'),
+    ]
+
+    assert main.main() == 0
+
+    output = capsys.readouterr().out
+    assert json.loads(output)[0]["status"] == "DONE"
+    assert [entry.kwargs["timeout"] for entry in sdk.call_args_list] == [75.5, 30]
+    assert all(entry.kwargs["max_retries"] == 0 for entry in sdk.call_args_list)
+    assert retry_sleep.call_args_list == [call(1), call(2), call(4)] * 2
+    assert create.call_count == 8
+    for start, model in [(0, "test-generator"), (4, "test-judge")]:
+        request = create.call_args_list[start]
+        assert request.kwargs["model"] == model
+        assert create.call_args_list[start:start + 4] == [request] * 4
+
+    (report_file,) = (tmp_path / "experiments/local").iterdir()
+    raw_report = report_file.read_text(encoding="utf-8")
+    assert "Private API error" not in output + caplog.text + raw_report
+    report = json.loads(raw_report)
+    assert (report["timeout_seconds"], report["judge"]["timeout_seconds"]) == (75.5, 30)
+    document, = report["attempts"]
+    assert (document["calls"], document["judge_calls"]) == (4, 4)
+    for node, codes in [("generate", [503, 429, 502]), ("judge", [504, 408, 500])]:
+        metadata = next(step["metadata"] for step in document["history"] if step["node"] == node)
+        assert metadata["calls"] == 4
+        attempts = metadata["api_attempts"]
+        assert [item["status_code"] for item in attempts[:-1]] == codes
+        assert [item["retry_delay_seconds"] for item in attempts[:-1]] == [1, 2, 4]
+        assert attempts[-1] == {"attempt": 4, "status": "success"}
+
+
 @pytest.mark.parametrize("role", ["generator", "judge"])
 @pytest.mark.parametrize("reason", ["empty_response", "no_choices", "truncated_response"])
 def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
@@ -142,6 +184,7 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     assert metadata["error_kind"] == f"{role}_format"
     assert metadata["reason"] == reason
     assert metadata["calls"] == 1
+    assert metadata["api_attempts"] == [{"attempt": 1, "status": "error", "reason": reason}]
     assert metadata["actual_model"] == f"test-{role}"
     assert "issues" not in metadata and "verdict" not in metadata
 
@@ -164,6 +207,23 @@ def test_graph_cli_logs_limits_without_echoing_model_data(
     assert "generator_format reason=extra_forbidden" in caplog.text
     assert "Private" not in output + caplog.text
     assert all(row["response"] is None for row in json.loads(output))
+
+
+def test_legacy_cli_keeps_one_attempt_and_original_timeout(graph_cli, monkeypatch, api_error, retry_sleep):
+    input_dir, _, _, sdk = graph_cli
+    monkeypatch.setattr(sys, "argv", ["main.py", str(input_dir)])
+    monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "invalid")
+    monkeypatch.setenv("PROMPT_VERSION", "v2")
+    (input_dir / "1.txt").write_text("Document", encoding="utf-8")
+    create = sdk.return_value.chat.completions.create
+    create.side_effect = api_error(503)
+
+    assert main.main() == 1
+
+    assert sdk.call_args.kwargs["timeout"] == 60
+    assert sdk.call_args.kwargs["max_retries"] == 0
+    create.assert_called_once()
+    retry_sleep.assert_not_called()
 
 
 def test_legacy_cli_skips_empty_completion_and_keeps_long_response(
