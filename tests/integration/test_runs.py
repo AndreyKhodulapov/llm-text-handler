@@ -52,7 +52,7 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
 
 
 async def submit(client, source_text):
-    response = await client.post("/runs", data={"user_name": "owner", "text": source_text})
+    response = await client.post("/v1/run", data={"user_name": "owner", "text": source_text})
     assert response.status_code == 202
     assert response.json()["status"] == "queued"
     return UUID(response.json()["run_id"])
@@ -82,7 +82,7 @@ async def test_retry_final_write_without_replaying_graph(client, store, source_t
     try:
         run_id = await submit(client, source_text)
         assert await asyncio.to_thread(retrying.wait, 10)
-        response = await client.get(f"/runs/owner/{run_id}")
+        response = await client.get(f"/v1/request/owner/{run_id}")
         assert response.status_code == 200
         pending = response.json()
         assert pending["status"] == "PENDING" and pending["response"] is None
@@ -91,7 +91,7 @@ async def test_retry_final_write_without_replaying_graph(client, store, source_t
         recover.set()
 
     assert await asyncio.to_thread(saved.wait, 10)
-    response = await client.get(f"/runs/owner/{run_id}")
+    response = await client.get(f"/v1/request/owner/{run_id}")
     assert response.status_code == 200
     assert len(attempts) == 2 and attempts[0] is attempts[1]
     assert store.get(run_id, "owner") == attempts[0]
@@ -118,11 +118,11 @@ async def test_read_outage_preserves_saved_result(client, store, source_text, mo
     assert original.status == "succeeded" and original.result is not None
     before = writes.call_count
     with patch.object(store, "get", side_effect=RunStoreUnavailableError("private")):
-        response = await client.get(f"/runs/owner/{run_id}")
+        response = await client.get(f"/v1/request/owner/{run_id}")
         assert response.status_code == 503
         assert response.json() == {"detail": "Чтение результата временно недоступно"}
 
-    response = await client.get(f"/runs/owner/{run_id}")
+    response = await client.get(f"/v1/request/owner/{run_id}")
     assert response.status_code == 200
     assert response.json()["status"] == "DONE"
     assert response.json() == original.to_response(debug=True).model_dump()

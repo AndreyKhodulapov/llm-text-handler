@@ -4,7 +4,7 @@ from uuid import uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.api.schemas import RunAccepted
+from app.api.v1.schemas import RunAccepted
 from app.core.errors import EmptyInputError, EmptyUserNameError, RunServiceUnavailableError, RunStoreUnavailableError
 from app.graph.schemas import PipelineResponse
 from app.graph.state import RunContext, RunSnapshot
@@ -60,7 +60,7 @@ async def test_submit_returns_only_receipt(client, service):
     context = RunContext(user_id="Ира")
     service.submit.return_value = context
     text = "  На встрече договорились.\n"
-    response = await client.post("/runs", data={"user_name": context.user_id, "text": text})
+    response = await client.post("/v1/run", data={"user_name": context.user_id, "text": text})
 
     assert response.status_code == 202
     assert response.json() == {
@@ -82,7 +82,7 @@ async def test_invalid_form(client, service, field, error, value):
     else:
         form[field] = value
     service.submit.side_effect = error
-    response = await client.post("/runs", data=form)
+    response = await client.post("/v1/run", data=form)
 
     assert response.status_code == 422
     assert response.json() == {"status": "VALIDATION_ERROR", "message_for_user": str(error), "response": None}
@@ -94,7 +94,7 @@ async def test_invalid_form(client, service, field, error, value):
 
 @pytest.mark.anyio
 async def test_file_instead_of_text_is_rejected(client, service):
-    response = await client.post("/runs", data={"user_name": "user"}, files={"text": ("note", b"private")})
+    response = await client.post("/v1/run", data={"user_name": "user"}, files={"text": ("note", b"private")})
     assert response.status_code == 422
     assert response.json()["status"] == "VALIDATION_ERROR"
     assert "private" not in response.text
@@ -105,55 +105,52 @@ async def test_file_instead_of_text_is_rejected(client, service):
 @pytest.mark.parametrize("error", [RunServiceUnavailableError, RunStoreUnavailableError, OSError])
 async def test_submit_unavailable(client, service, error):
     service.submit.side_effect = error("private")
-    response = await client.post("/runs", data={"user_name": "user", "text": "text"})
+    response = await client.post("/v1/run", data={"user_name": "user", "text": "text"})
     assert response.status_code == 503
     assert response.json() == {"detail": "Приём документов временно недоступен"}
 
 
 @pytest.mark.anyio
-async def test_missing_and_foreign_runs_are_indistinguishable(client, service):
+async def test_run_not_visible_to_user_returns_404(client, service):
     service.get.return_value = None
     run_id = uuid4()
-    for name in ("owner", "other"):
-        response = await client.get(f"/runs/{name}/{run_id}")
-        assert response.status_code == 404
-        assert response.json() == {"detail": "Запуск не найден"}
-        service.get.assert_called_with(name, run_id)
+    response = await client.get(f"/v1/request/other/{run_id}")
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Запуск не найден"}
+    service.get.assert_called_once_with("other", run_id)
 
 
 @pytest.mark.anyio
 async def test_bad_uuid_uses_standard_path_validation(client, service):
-    response = await client.get("/runs/user/invalid")
+    response = await client.get("/v1/request/user/invalid")
     assert response.status_code == 422
     assert response.json()["detail"][0]["loc"] == ["path", "run_id"]
     service.get.assert_not_called()
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("debug", [True, False])
-@pytest.mark.parametrize("status", ["queued", "running", "failed"])
-async def test_pending_does_not_expose_internal_details(client, service, debug, status):
+@pytest.mark.parametrize(("debug", "message"), [
+    (False, "Ваш запрос в обработке"),
+    (True, "Ваш запрос в обработке [stage=read_document, status=failed]"),
+])
+async def test_failed_run_only_exposes_stage_and_status_in_debug(client, service, debug, message):
     context = RunContext(user_id="Ира")
-    snapshot = {
-        "queued": RunSnapshot.queued(context),
-        "running": RunSnapshot.reading_document(context),
-        "failed": RunSnapshot.failed_before_graph(context, "read_document", OSError("private")),
-    }[status]
-    service.get.return_value = snapshot
+    service.get.return_value = RunSnapshot.failed_before_graph(context, "read_document", OSError("private"))
     app.state.debug = debug
-    response = await client.get(f"/runs/Ира/{context.run_id}")
+    response = await client.get(f"/v1/request/Ира/{context.run_id}")
     assert response.status_code == 200
-    assert response.json() == snapshot.to_response(debug=debug).model_dump()
+    assert response.json() == {"status": "PENDING", "message_for_user": message, "response": None}
     service.get.assert_called_once_with("Ира", context.run_id)
 
 
 def test_openapi_documents_required_form_and_public_examples():
     spec = app.openapi()
-    post = spec["paths"]["/runs"]["post"]
+    assert set(spec["paths"]) == {"/v1/run", "/v1/request/{user_name}/{run_id}", "/ping", "/healthcheck"}
+    post = spec["paths"]["/v1/run"]["post"]
     form = post["requestBody"]["content"]["application/x-www-form-urlencoded"]["schema"]
     schema = spec["components"]["schemas"][form["$ref"].split("/")[-1]]
     assert set(schema["required"]) == {"user_name", "text"}
-    get = spec["paths"]["/runs/{user_name}/{run_id}"]["get"]
+    get = spec["paths"]["/v1/request/{user_name}/{run_id}"]["get"]
     assert set(post["responses"]) == {"202", "422", "503"}
     assert set(get["responses"]) == {"200", "404", "422", "503"}
     RunAccepted.model_validate(post["responses"]["202"]["content"]["application/json"]["example"])

@@ -11,7 +11,9 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from app.api.inner import router as inner_router
-from app.api.routes import router, validation_error_handler
+from app.api.v1.handlers import validation_error_handler
+from app.api.v1.routes import RESULT_PATH, SUBMIT_PATH, router as v1_router
+from app.core.errors import EmptyInputError, EmptyUserNameError
 from app.core.pipeline_logging import graph_logging, log_event, log_failure
 from app.core.settings import (
     LLMSettings, QueueSettings, documents_dir, pipeline_debug, pipeline_log_file, self_check_threshold,
@@ -24,6 +26,7 @@ from app.repositories.run_repository import RunRepository
 from app.services.run_service import RunService
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
+V1_PREFIX = "/v1"
 
 
 def _prepare_directories(documents: Path) -> None:
@@ -55,7 +58,7 @@ def _load_classifier() -> DocumentClassifier:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     load_dotenv(PROJECT_DIR / ".env")
     with graph_logging(pipeline_log_file()):
         log_event(logging.INFO, event="startup")
@@ -104,14 +107,15 @@ class TextHandlerAPI(FastAPI):
         schema = super().openapi()
         # FastAPI drops nulls from examples, but PipelineResponse requires this key.
         paths = schema["paths"]
-        invalid = paths["/runs"]["post"]["responses"]["422"]
-        result = paths["/runs/{user_name}/{run_id}"]["get"]["responses"]["200"]
+        invalid = paths[V1_PREFIX + SUBMIT_PATH]["post"]["responses"]["422"]
+        result = paths[V1_PREFIX + RESULT_PATH]["get"]["responses"]["200"]
         invalid["content"]["application/json"]["example"]["response"] = None
         result["content"]["application/json"]["examples"]["pending"]["value"]["response"] = None
         return schema
 
 
 app = TextHandlerAPI(title="LLM Text Handler", lifespan=lifespan)
-app.add_exception_handler(RequestValidationError, validation_error_handler)
-app.include_router(router)
+for error in (RequestValidationError, EmptyInputError, EmptyUserNameError):
+    app.add_exception_handler(error, validation_error_handler)
+app.include_router(v1_router, prefix=V1_PREFIX)
 app.include_router(inner_router)
