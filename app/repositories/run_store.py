@@ -2,7 +2,7 @@ from copy import deepcopy
 from threading import Lock
 from uuid import UUID
 
-from state import PipelineState, RunSnapshot, RunStatus
+from app.graph.state import PipelineState, RunSnapshot, RunStatus
 
 
 class RunStore:

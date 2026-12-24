@@ -2,15 +2,15 @@ from collections.abc import Callable
 from dataclasses import asdict
 from typing import Literal
 
-from classification_pipeline import render_prompt
-from classifier import DocumentClassifier
-from errors import ModelResponseError
-from extraction import extract_meaning
-from prompts import build_fallback_prompt
-from routing import InstructionLanguage, select_example
-from schemas import JudgeResult, StructuredTextResult, parse_model_json
-from self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
-from state import GenerationClient, PipelineState
+from app.core.errors import ModelResponseError
+from app.graph.classification_pipeline import render_prompt
+from app.graph.extraction import extract_meaning
+from app.graph.prompts import build_fallback_prompt
+from app.graph.routing import InstructionLanguage, select_example
+from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
+from app.graph.self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
+from app.graph.state import GenerationClient, PipelineState
+from app.models.classifier import DocumentClassifier
 
 
 def extract(state: PipelineState) -> None:

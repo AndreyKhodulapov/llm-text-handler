@@ -12,28 +12,24 @@ from time import perf_counter
 from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
-from classifier import DocumentClassifier
-from errors import EmptyInputError
-from extraction import validate_input
-from graph import PipelineGraph
-from pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline, process_text
-from pipeline_logging import graph_logging, log_attempt, log_event, log_failure, log_finished, log_node
-from prompts import EXAMPLES, PROMPTS
-from routing import InstructionLanguage
-from run_store import RunStore
-from schemas import PipelineResponse
-from settings import LLMSettings, pipeline_debug, pipeline_log_file
-from state import PipelineState, RunSnapshot
-from utils import read_document
+from app.core.errors import EmptyInputError
+from app.core.pipeline_logging import graph_logging, log_attempt, log_event, log_failure, log_finished, log_node
+from app.core.settings import LLMSettings, pipeline_debug, pipeline_log_file
+from app.graph.extraction import validate_input
+from app.graph.graph import PipelineGraph
+from app.graph.pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline
+from app.graph.prompts import EXAMPLES
+from app.graph.routing import InstructionLanguage
+from app.graph.schemas import PipelineResponse
+from app.graph.state import PipelineState, RunSnapshot
+from app.models.classifier import DocumentClassifier
+from app.repositories.run_store import RunStore
+from experiments.pipeline import process_text
+from experiments.prompts import PROMPTS
+from experiments.utils import read_document, write_report
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 logger = logging.getLogger(__name__)
-
-
-def _write_report(output: Path, report: dict) -> None:
-    temporary = output.with_suffix(".tmp")
-    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(output)
 
 
 def _graph_attempt(path: Path, state: PipelineState, snapshot: RunSnapshot) -> dict:
@@ -193,7 +189,7 @@ def run_local_graph(
                 report["attempts"].append(attempt)
                 if public.response is not None:
                     report["results"].append(public.response.model_dump())
-                _write_report(output, report)
+                write_report(output, report)
             except Exception as exc:
                 log_failure("report_write", exc, document=index, state=state)
                 failed = True
@@ -314,7 +310,7 @@ def _main() -> int:
                 "attempts": attempts,
                 "results": results,
             }
-            _write_report(output, report)
+            write_report(output, report)
 
     print(json.dumps(results, ensure_ascii=False, indent=2))
     return 0 if len(results) == len(paths) else 1

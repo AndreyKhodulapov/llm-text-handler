@@ -8,12 +8,12 @@ import pytest
 from httpx import Request
 from openai import APITimeoutError
 
-from errors import ModelResponseError
-from graph import END
-from main import _execute_graph
-from pipeline import build_pipeline
-from run_store import RunStore
-from state import PipelineState, RunContext
+from app.core.errors import ModelResponseError
+from app.graph.graph import END
+from app.graph.pipeline import build_pipeline
+from app.graph.state import PipelineState, RunContext
+from app.repositories.run_store import RunStore
+from experiments.main import _execute_graph
 
 
 BASE_PATH = ["extract", "classify", "build", "generate", "validate", "self_check"]

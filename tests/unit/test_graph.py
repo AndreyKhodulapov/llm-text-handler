@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from graph import END, START, PipelineGraph, StepTrace, StopReason
+from app.graph.graph import END, START, PipelineGraph, StepTrace, StopReason
 
 
 @dataclass

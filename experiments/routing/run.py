@@ -8,10 +8,10 @@ from time import perf_counter
 
 from pydantic import ValidationError
 
-from prompts import SEMANTIC, build_v2_routed
-from routing import select_instructions
-from schemas import ClassificationResult, PreparedPrompt, StructuredTextResult, TextResult
-from utils import read_document
+from app.graph.prompts import SEMANTIC, build_v2_routed
+from app.graph.routing import select_instructions
+from app.graph.schemas import ClassificationResult, PreparedPrompt, StructuredTextResult, TextResult
+from experiments.utils import read_document
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "experiments/classification"

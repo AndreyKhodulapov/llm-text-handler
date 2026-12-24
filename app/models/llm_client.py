@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from openai import APIError, APIStatusError, OpenAI
 
-from errors import ModelResponseError, is_retryable_api_error, require_content
+from app.core.errors import ModelResponseError, is_retryable_api_error, require_content
 
 RETRY_DELAYS = (1, 2, 4)
 DEFAULT_TIMEOUT_SECONDS = 60.0

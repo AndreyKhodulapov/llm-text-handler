@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from settings import LLMSettings, pipeline_debug, pipeline_log_file
+from app.core.settings import LLMSettings, pipeline_debug, pipeline_log_file
 
 
 @pytest.mark.parametrize(("value", "expected"), [

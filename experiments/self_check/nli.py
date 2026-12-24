@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from time import perf_counter
 
-from classifier import CATEGORY_MODEL, CATEGORY_REVISION
+from app.models.classifier import CATEGORY_MODEL, CATEGORY_REVISION
 from .run import probe_pairs
 
 

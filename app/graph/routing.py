@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-from schemas import Category, ClassificationResult, Sentiment
+from app.graph.schemas import Category, ClassificationResult, Sentiment
 
 InstructionLanguage = Literal["en", "ru"]
 

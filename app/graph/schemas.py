@@ -1,9 +1,9 @@
 import json
 from typing import Annotated, Literal, Self
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
-from errors import ModelResponseError, require_content
+from app.core.errors import ModelResponseError, require_content
 
 NonEmptyText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 KeyPoints = Annotated[list[NonEmptyText], Field(min_length=3, max_length=3)]
@@ -59,14 +59,6 @@ class TextResult(BaseSchema):
         for index, point in enumerate(self.key_points):
             check(f"key_points.{index}", point, 20)
         check("helpful_response", self.helpful_response, 60)
-
-
-class LegacyTextResult(BaseSchema):
-    summary: NonEmptyText
-    category: Category | None = None
-    sentiment: Sentiment | None = None
-    key_points: KeyPoints
-    final_answer: NonEmptyText = Field(validation_alias=AliasChoices("final_answer", "helpful_response"))
 
 
 class StructuredTextResult(BaseSchema):

@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
-from schemas import Category, ClassificationResult, Intent, Sentiment
+from app.graph.schemas import Category, ClassificationResult, Intent, Sentiment
 
 if TYPE_CHECKING:
     from _thread import LockType

@@ -4,8 +4,8 @@ import pytest
 from httpx import Request
 from openai import APIConnectionError, APIError, APIStatusError
 
-from errors import ModelResponseError
-from llm_client import LLMClient, complete_with_retry
+from app.core.errors import ModelResponseError
+from app.models.llm_client import LLMClient, complete_with_retry
 
 
 @pytest.mark.parametrize(("content", "finish_reason", "has_choices", "reason", "message"), [
@@ -27,7 +27,7 @@ def test_client_raises_on_incomplete_response(
     sdk = Mock()
     create = sdk.return_value.chat.completions.create
     create.return_value = completion
-    monkeypatch.setattr("llm_client.OpenAI", sdk)
+    monkeypatch.setattr("app.models.llm_client.OpenAI", sdk)
     client = LLMClient(api_key="test-key", base_url="http://localhost:11434/v1", model="test-model")
 
     with pytest.raises(ModelResponseError, match=message) as error:

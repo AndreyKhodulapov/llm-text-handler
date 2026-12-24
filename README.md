@@ -1,10 +1,10 @@
 # llm-text-handler
 
-В проекте две команды для обработки текстов.
+Рабочий граф и его ресурсы находятся в [app/](app/). Запускай команды из корня проекта.
 
-- [classify.py](classify.py) локально определяет категорию, тональность и основное намерение автора и собирает промпт для LLM.
-- [main.py](main.py) отправляет каждый непустой документ в OpenAI-совместимый API и возвращает резюме, три ключевые мысли и короткий ответ на языке исходного текста.
-- [main.py --graph](pipeline.py) обрабатывает документы локально. Классификатор выбирает маршрут промпта, Qwen3 генерирует ответ, Python проверяет структуру. Если хотя бы одна оценка NLI ниже порога, отдельный запрос к Judge проверяет содержание и язык.
+- [`python -m experiments.classify`](experiments/classify.py) локально определяет категорию, тональность и основное намерение автора и собирает промпт для LLM.
+- [`python -m experiments.main`](experiments/main.py) отправляет каждый непустой документ в OpenAI-совместимый API и возвращает резюме, три ключевые мысли и короткий ответ на языке исходного текста.
+- [`python -m experiments.main --graph`](app/graph/pipeline.py) обрабатывает документы локально. Классификатор выбирает маршрут промпта, Qwen3 генерирует ответ, Python проверяет структуру. Если хотя бы одна оценка NLI ниже порога, отдельный запрос к Judge проверяет содержание и язык.
 
 ## Установка
 
@@ -26,7 +26,7 @@ python -m pytest
 python -m pytest --cov --cov-report=term-missing
 ```
 
-Основной набор использует подставные модели и временные файлы. Для запуска тестов сеть, Ollama, API-ключи и кэш моделей не нужны.
+Покрытие измеряется для пакета `app`. Основной набор использует подставные модели и временные файлы. Для запуска тестов сеть, Ollama, API-ключи и кэш моделей не нужны.
 
 Проверки экспериментов можно запустить отдельно
 
@@ -39,21 +39,21 @@ HF_HUB_OFFLINE=1 python -m unittest experiments.graph.test_parallel
 
 ## Загрузка локальных моделей
 
-[DocumentClassifier](classifier.py) загружает на CPU две модели и их токенизаторы. [BGE-M3](https://huggingface.co/MoritzLaurer/bge-m3-zeroshot-v2.0) определяет категорию и намерение, [RuBERT-base](https://huggingface.co/seara/rubert-base-cased-russian-sentiment) — тональность. Для каждой пары весов и токенизатора в коде закреплена ревизия из [экспериментов E7 и E6](experiments/classification/experiments.md#e5e8).
+[DocumentClassifier](app/models/classifier.py) загружает на CPU две модели и их токенизаторы. [BGE-M3](https://huggingface.co/MoritzLaurer/bge-m3-zeroshot-v2.0) определяет категорию и намерение, [RuBERT-base](https://huggingface.co/seara/rubert-base-cased-russian-sentiment) — тональность. Для каждой пары весов и токенизатора в коде закреплена ревизия из [экспериментов E7 и E6](experiments/classification/experiments.md#e5e8).
 
 При первой загрузке нужен доступ к Hugging Face. Локальная классификация работает без `.env`, `LLM_API_KEY` и вызовов LLM.
 
 ```sh
-HF_HUB_DISABLE_XET=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
+HF_HUB_DISABLE_XET=1 python -c 'from app.models.classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
 После скачивания можно загрузить обе модели из кеша без сети.
 
 ```sh
-HF_HUB_OFFLINE=1 python -c 'from classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
+HF_HUB_OFFLINE=1 python -c 'from app.models.classifier import DocumentClassifier; DocumentClassifier.load(); print("Обе модели загружены")'
 ```
 
-`classify.py` загружает классификатор перед обработкой файлов. `main.py --graph` вызывает `DocumentClassifier.load()` один раз при первом непустом документе. Импорт `classifier` не загружает модели.
+`experiments.classify` загружает классификатор перед обработкой файлов. `python -m experiments.main --graph` вызывает `DocumentClassifier.load()` один раз при первом непустом документе. Импорт `app.models.classifier` не загружает модели.
 
 ## Локальный граф
 
@@ -85,22 +85,22 @@ JUDGE_MAX_TOKENS=1024
 После загрузки обеих моделей классификации запусти граф для одного документа
 
 ```sh
-HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/demo_meeting.txt
+HF_HUB_OFFLINE=1 .venv/bin/python -m experiments.main --graph --record local sample_inputs/demo_meeting.txt
 ```
 
-Можно передать каталог с файлами `.txt`. Оба режима читают [настройки подключения](settings.py) из `.env`. Переменные окружения имеют приоритет. Для `--graph` разрешён только локальный адрес. Значение `ollama` служит заглушкой для OpenAI SDK. Внешний ключ не нужен.
+Можно передать каталог с файлами `.txt`. Оба режима читают [настройки подключения](app/core/settings.py) из `.env`. Переменные окружения имеют приоритет. Для `--graph` разрешён только локальный адрес. Значение `ollama` служит заглушкой для OpenAI SDK. Внешний ключ не нужен.
 
 Для Judge можно указать другой локальный OpenAI-совместимый сервер в `JUDGE_BASE_URL` и другую модель в `JUDGE_MODEL`. Каждый пропущенный параметр `JUDGE_*` наследует соответствующее значение `LLM_*`. Исключение — ключ для другого URL. В этом случае клиент использует `JUDGE_API_KEY` или заглушку `ollama`. Клиент Judge создаётся только при переходе на узел `judge`.
 
-Параметры `LLM_TEMPERATURE`, `LLM_SEED` и `LLM_MAX_TOKENS` применяются только к графу. [Клиент](llm_client.py) получает JSON целиком (`response_format=json_object`, `stream=false`). Граф всегда собирает `v2_routed`. Переменная `PROMPT_VERSION` выбирает промпт для запуска без `--graph`.
+Параметры `LLM_TEMPERATURE`, `LLM_SEED` и `LLM_MAX_TOKENS` применяются только к графу. [Клиент](app/models/llm_client.py) получает JSON целиком (`response_format=json_object`, `stream=false`). Граф всегда собирает `v2_routed`. Переменная `PROMPT_VERSION` выбирает промпт для запуска без `--graph`.
 
-По умолчанию `--graph` использует русские [инструкции](prompts.py). Модель должна отвечать на языке исходного текста или на языке, который явно попросил пользователь. При сборке графа из Python можно выбрать язык инструкций через `build_pipeline(classifier, client_factory, instruction_language="ru")`. Значение `"en"` воспроизводит прежний английский промпт с теми же правилами выбора примеров. Для `classify.py` и экспериментов шага 4 сохранили английские инструкции.
+По умолчанию `--graph` использует русские [инструкции](app/graph/prompts.py). Модель должна отвечать на языке исходного текста или на языке, который явно попросил пользователь. При сборке графа из Python можно выбрать язык инструкций через `build_pipeline(classifier, client_factory, instruction_language="ru")`. Значение `"en"` воспроизводит прежний английский промпт с теми же правилами выбора примеров. Для `experiments.classify` и экспериментов шага 4 сохранили английские инструкции.
 
-[Граф](pipeline.py) передаёт данные между [узлами](nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](resources/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` модель получает подготовленный промпт. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
+[Граф](app/graph/pipeline.py) передаёт данные между [узлами](app/graph/nodes.py) через отдельный `PipelineState` для каждого файла. В `build` к `v2_routed` добавляется [пример](app/resources/examples.json) для `meeting / neutral` или `support / neutral`. Остальные маршруты обходятся без примера. В `generate` модель получает подготовленный промпт. В `validate` Python добавляет категорию и тональность из классификации и переносит `helpful_response` в `final_answer`.
 
 ### Публичный ответ графа
 
-`main.py --graph` выводит в stdout JSON-массив с одним [PipelineResponse](schemas.py) на каждый выбранный файл. Для каталога порядок определяется сортировкой имён. Код выхода равен `0`, если все документы получили `DONE` и запрошенный отчёт записан. Ошибка обработки хотя бы одного документа, создания или записи отчёта даёт код `1`.
+`python -m experiments.main --graph` выводит в stdout JSON-массив с одним [PipelineResponse](app/graph/schemas.py) на каждый выбранный файл. Для каталога порядок определяется сортировкой имён. Код выхода равен `0`, если все документы получили `DONE` и запрошенный отчёт записан. Ошибка обработки хотя бы одного документа, создания или записи отчёта даёт код `1`.
 
 | Состояние | `status` | `message_for_user` | `response` |
 |---|---|---|---|
@@ -108,7 +108,7 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 | Запрос в очереди, выполняется или требует ручной обработки | `PENDING` | Ваш запрос в обработке | `null` |
 | Текст пуст или содержит только пробельные символы | `VALIDATION_ERROR` | Входной текст не должен быть пустым | `null` |
 
-[RunSnapshot.to_response()](state.py) скрывает промежуточный результат до успешного завершения графа. При `PIPELINE_DEBUG=true` в сообщение добавляются этап и внутренний статус. Например, для работающего графа это `[stage=generate, status=running]`, для принятого ответа — `[stage=END, status=succeeded]`. При ошибке чтения файла этап равен `read`, при сбое загрузки классификатора — `setup`. Пример вывода при отказе Judge
+[RunSnapshot.to_response()](app/graph/state.py) скрывает промежуточный результат до успешного завершения графа. При `PIPELINE_DEBUG=true` в сообщение добавляются этап и внутренний статус. Например, для работающего графа это `[stage=generate, status=running]`, для принятого ответа — `[stage=END, status=succeeded]`. При ошибке чтения файла этап равен `read`, при сбое загрузки классификатора — `setup`. Пример вывода при отказе Judge
 
 ```json
 [
@@ -120,9 +120,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 ]
 ```
 
-При сбое автоматической обработки `PENDING` означает, что запрос требует ручного разбора. Автоматической передачи оператору пока нет. [RunStore](run_store.py) хранит снимки только в памяти процесса. Для разбора после завершения CLI используй `--record local`.
+При сбое автоматической обработки `PENDING` означает, что запрос требует ручного разбора. Автоматической передачи оператору пока нет. [RunStore](app/repositories/run_store.py) хранит снимки только в памяти процесса. Для разбора после завершения CLI используй `--record local`.
 
-[validate_input(text)](extraction.py) выбрасывает `EmptyInputError` до создания запуска. CLI возвращает `VALIDATION_ERROR` без вызовов моделей.
+[validate_input(text)](app/graph/extraction.py) выбрасывает `EmptyInputError` до создания запуска. CLI возвращает `VALIDATION_ERROR` без вызовов моделей.
 
 Если загрузка классификатора (`setup`) или сборка графа (`build_pipeline`) завершается ошибкой, все зависящие от них документы получают `PENDING`. Повторно загружать модели для каждого файла CLI не будет. Ошибка отдельного документа, включая сбой сохранения или чтения снимка (`snapshot_save`, `snapshot_get`), оставляет этот документ в `PENDING` с `response=null`. Обработка следующих файлов продолжается в исходном порядке.
 
@@ -134,9 +134,9 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 
 Пустой ответ, отсутствие вариантов и обрезка по лимиту токенов обнаруживаются в узле генерации. Ошибки JSON, схемы и длины в словах обнаруживаются в узле валидации. В обоих случаях история содержит `error_kind=generator_format` и конкретную причину в `reason`. Если доступна корректирующая генерация, граф переходит в `build_fallback`. Иначе запуск останавливается на узле, где обнаружен дефект.
 
-После успешного `validate` узел [self_check](nodes.py) проверяет, следует ли каждое утверждение из исходника. Для этого он использует [BGE-M3 из классификатора](classifier.py). В каждой из четырёх пар NLI посылкой служит исходный текст из `state.extracted.text`, а гипотезой — `summary` или один из трёх `key_points`. Модель оценивает пары независимо, без обрезки. При превышении лимита модели граф останавливается с ошибкой на `self_check`.
+После успешного `validate` узел [self_check](app/graph/nodes.py) проверяет, следует ли каждое утверждение из исходника. Для этого он использует [BGE-M3 из классификатора](app/models/classifier.py). В каждой из четырёх пар NLI посылкой служит исходный текст из `state.extracted.text`, а гипотезой — `summary` или один из трёх `key_points`. Модель оценивает пары независимо, без обрезки. При превышении лимита модели граф останавливается с ошибкой на `self_check`.
 
-Для каждой пары `DocumentClassifier.entailment()` возвращает вероятность после softmax по двум классам. Функция [evaluate_nli](self_check.py) проверяет, что все четыре оценки лежат в диапазоне от 0 до 1, и сравнивает их минимум с порогом `SELF_CHECK_THRESHOLD` из того же диапазона. По умолчанию используется порог [эксперимента 5.5.2б](experiments/self_check/nli_replay_results.md) из примера выше.
+Для каждой пары `DocumentClassifier.entailment()` возвращает вероятность после softmax по двум классам. Функция [evaluate_nli](app/graph/self_check.py) проверяет, что все четыре оценки лежат в диапазоне от 0 до 1, и сравнивает их минимум с порогом `SELF_CHECK_THRESHOLD` из того же диапазона. По умолчанию используется порог [эксперимента 5.5.2б](experiments/self_check/nli_replay_results.md) из примера выше.
 
 | Условие | Переход | Логические вызовы Judge |
 |---|---|---|
@@ -145,7 +145,7 @@ HF_HUB_OFFLINE=1 .venv/bin/python main.py --graph --record local sample_inputs/d
 
 Даже при высоких оценках ответ может пропустить важное условие. Фильтр не проверяет язык и не учитывает `final_answer`. На ветви `judge` модель получает исходник и все пять полей результата. Для другой модели в Python передай `judge_client_factory` в `build_pipeline`.
 
-Judge проверяет факты, связи между ними, полноту, выполнение запроса и язык резюме, каждого пункта и ответа пользователю. Новые советы и вопросы допустимы в `final_answer`. [Схема](schemas.py) требует пустой список `issues` для `PASS` и хотя бы одно замечание для `FAIL`. При `PASS` граф принимает ответ. Вердикт и замечания остаются в истории.
+Judge проверяет факты, связи между ними, полноту, выполнение запроса и язык резюме, каждого пункта и ответа пользователю. Новые советы и вопросы допустимы в `final_answer`. [Схема](app/graph/schemas.py) требует пустой список `issues` для `PASS` и хотя бы одно замечание для `FAIL`. При `PASS` граф принимает ответ. Вердикт и замечания остаются в истории.
 
 ### Корректирующая генерация
 
@@ -196,14 +196,14 @@ PIPELINE_LOG_FILE=logs/pipeline.log
 ## Локальная подготовка промптов
 
 ```sh
-python classify.py sample_inputs/demo_meeting.txt
-python classify.py sample_inputs
-python classify.py
+python -m experiments.classify sample_inputs/demo_meeting.txt
+python -m experiments.classify sample_inputs
+python -m experiments.classify
 ```
 
 Без аргументов команда обрабатывает `sample_inputs/`. В каталоге она сортирует файлы `*.txt` по имени и читает их в UTF-8. В подкаталоги команда не заходит.
 
-Для каждого документа [prepare_prompt()](classification_pipeline.py) получает локальные метки. [Маршрутизатор](routing.py) выбирает инструкции только по категории и тональности. [Промпт v2_routed](prompts.py) дополняет V2 этими инструкциями для `helpful_response`. Намерение остаётся в локальном отчёте и выводе CLI. Оно не меняет промпт и не запускает инструменты. Команда не читает `.env`, не создаёт клиент LLM и не отправляет сообщения на генерацию.
+Для каждого документа [prepare_prompt()](experiments/classify.py) получает локальные метки. [Маршрутизатор](app/graph/routing.py) выбирает инструкции только по категории и тональности. [Промпт v2_routed](app/graph/prompts.py) дополняет V2 этими инструкциями для `helpful_response`. Намерение остаётся в локальном отчёте и выводе CLI. Оно не меняет промпт и не запускает инструменты. Команда не читает `.env`, не создаёт клиент LLM и не отправляет сообщения на генерацию.
 
 В stdout выводится JSON-массив с одним объектом на каждый успешно обработанный файл.
 
@@ -221,7 +221,7 @@ python classify.py
 После загрузки моделей можно обработать каталог без сети и сохранить отчёт.
 
 ```sh
-HF_HUB_OFFLINE=1 python classify.py sample_inputs --record
+HF_HUB_OFFLINE=1 python -m experiments.classify sample_inputs --record
 ```
 
 Флаг `--record` создаёт `experiments/local/v2_routed_<время UTC>.json` и обновляет его после каждого файла. Без флага команда выводит результаты без записи отчёта.
@@ -235,10 +235,10 @@ Git игнорирует `experiments/local/`. Отчёт содержит ис�
 
 ## Локальная классификация
 
-Метод `classify()` принимает текст и возвращает [ClassificationResult](schemas.py) с категорией, тональностью, намерением и оценками всех кандидатов. Пустая строка или строка из одних пробельных символов вызывает `ValueError`.
+Метод `classify()` принимает текст и возвращает [ClassificationResult](app/graph/schemas.py) с категорией, тональностью, намерением и оценками всех кандидатов. Пустая строка или строка из одних пробельных символов вызывает `ValueError`.
 
 ```python
-from classifier import DocumentClassifier
+from app.models.classifier import DocumentClassifier
 
 classifier = DocumentClassifier.load()
 result = classifier.classify("Не могу войти в личный кабинет.")
@@ -283,23 +283,23 @@ cp -n .env.example .env
 
 Для OpenRouter укажи ключ в `LLM_API_KEY` в файле `.env`. Адрес API и модель задаются через `LLM_BASE_URL` и `LLM_MODEL`. Не отправляй во внешний API файлы с секретами или персональными данными.
 
-В [.env.example](.env.example) выбран **`PROMPT_VERSION=v2`**. V2 получил лучшие суммарные оценки за два прогона на Nemotron и лучший результат на четырёх новых текстах. [Сравнение и ограничения](experiments/experiments.md#итог-этапа-2) приведены в журнале. Доступные версии перечислены в [prompts.py](prompts.py). Если переменная нигде не задана, CLI использует `v0`.
+В [.env.example](.env.example) выбран **`PROMPT_VERSION=v2`**. V2 получил лучшие суммарные оценки за два прогона на Nemotron и лучший результат на четырёх новых текстах. [Сравнение и ограничения](experiments/experiments.md#итог-этапа-2) приведены в журнале. Доступные версии перечислены в [experiments/prompts.py](experiments/prompts.py). Если переменная нигде не задана, CLI использует `v0`.
 
 ## Запуск генерации
 
 ```sh
-python main.py sample_inputs/demo_meeting.txt
-python main.py sample_inputs
+python -m experiments.main sample_inputs/demo_meeting.txt
+python -m experiments.main sample_inputs
 ```
 
-Без аргументов `python main.py` обработает все файлы `*.txt` из `sample_inputs/`. Сейчас там 20 примеров, поэтому полный запуск потребует 20 запросов к модели. Для своих текстов передай путь к файлу или каталогу. В каталоге утилита читает только `*.txt` в UTF-8 без обхода подкаталогов. Чтобы пропустить один файл, добавь `--skip demo_meeting.txt`.
+Без аргументов `python -m experiments.main` обработает все файлы `*.txt` из `sample_inputs/`. Сейчас там 20 примеров, поэтому полный запуск потребует 20 запросов к модели. Для своих текстов передай путь к файлу или каталогу. В каталоге утилита читает только `*.txt` в UTF-8 без обхода подкаталогов. Чтобы пропустить один файл, добавь `--skip demo_meeting.txt`.
 
 Для локального запуска с работающей Ollama и загруженной моделью `qwen3:4b` выполни
 
 ```sh
 LLM_API_KEY=ollama LLM_BASE_URL=http://127.0.0.1:11434/v1 \
   LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none \
-  python main.py sample_inputs/demo_meeting.txt
+  python -m experiments.main sample_inputs/demo_meeting.txt
 ```
 
 ## Результат генерации
@@ -320,7 +320,7 @@ Pydantic проверяет структуру ответа модели, неп
 ## Сохранение отчёта о генерации
 
 ```sh
-python main.py --record api sample_inputs/demo_meeting.txt
+python -m experiments.main --record api sample_inputs/demo_meeting.txt
 ```
 
 Флаг `--record api` сохраняет отчёт в `experiments/api/`, а `--record local` — в `experiments/local/` и требует локального адреса. Флаг выбирает каталог отчёта. Подключение определяют `LLM_BASE_URL` и `LLM_MODEL`. Без `--record` отчёт не создаётся.

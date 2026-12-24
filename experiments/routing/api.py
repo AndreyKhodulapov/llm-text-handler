@@ -9,10 +9,10 @@ from time import perf_counter
 from dotenv import dotenv_values
 from openai import APIError, APIStatusError
 
-from llm_client import GenerationSettings, LLMClient
-from prompts import example_for
-from routing import select_example
-from schemas import ClassificationResult
+from app.graph.prompts import example_for
+from app.graph.routing import select_example
+from app.graph.schemas import ClassificationResult
+from app.models.llm_client import GenerationSettings, LLMClient
 
 from .few_shot import LOCAL
 from .run import ROOT, SETTINGS, prepare_cases, validate_answer

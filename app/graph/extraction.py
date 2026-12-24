@@ -4,7 +4,7 @@ from functools import cache
 
 from pymorphy3 import MorphAnalyzer
 
-from errors import EmptyInputError
+from app.core.errors import EmptyInputError
 
 
 def validate_input(text: str) -> None:

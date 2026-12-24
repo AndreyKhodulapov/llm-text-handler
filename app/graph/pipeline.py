@@ -1,20 +1,12 @@
-import logging
 from collections.abc import Callable
 from functools import partial
 
-from pydantic import ValidationError
-
-import nodes
-from classifier import DocumentClassifier
-from graph import END, START, PipelineGraph
-from llm_client import LLMClient
-from prompts import PROMPTS, Prompt
-from routing import InstructionLanguage
-from schemas import LegacyTextResult, format_validation_error
-from settings import self_check_threshold
-from state import GenerationClient, PipelineState
-
-logger = logging.getLogger(__name__)
+from app.core.settings import self_check_threshold
+from app.graph import nodes
+from app.graph.graph import END, START, PipelineGraph
+from app.graph.routing import InstructionLanguage
+from app.graph.state import GenerationClient, PipelineState
+from app.models.classifier import DocumentClassifier
 
 DEFAULT_INSTRUCTION_LANGUAGE: InstructionLanguage = "ru"
 
@@ -69,16 +61,3 @@ def build_pipeline(
     graph.add_conditional_edges("self_check_retry", needs_judge, if_true="judge_retry", if_false=END)
     graph.add_edge("judge_retry", END)
     return graph
-
-
-def process_text(text: str, client: LLMClient, prompt: Prompt = PROMPTS["v0"]) -> LegacyTextResult:
-    text = text.strip()
-    if not text:
-        raise ValueError("Входной текст пуст.")
-
-    response = client.complete(prompt.system_prompt, prompt.render(text))
-    try:
-        return LegacyTextResult.model_validate_json(response)
-    except ValidationError as exc:
-        logger.debug("Ответ LLM: %r", response)
-        raise ValueError(format_validation_error(exc)) from exc

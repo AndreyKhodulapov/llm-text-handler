@@ -6,8 +6,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
-from classification_pipeline import prepare_prompt
-from classifier import (
+from app.graph.classification_pipeline import render_prompt
+from app.graph.routing import select_instructions
+from app.graph.schemas import PreparedPrompt
+from app.models.classifier import (
     CATEGORY_MODEL,
     CATEGORY_REVISION,
     INTENT_THRESHOLD,
@@ -15,12 +17,16 @@ from classifier import (
     SENTIMENT_REVISION,
     DocumentClassifier,
 )
-from routing import select_instructions
-from utils import read_document
+from experiments.utils import read_document, write_report
 
-PROJECT_DIR = Path(__file__).resolve().parent
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 VERSION = "v2_routed"
 logger = logging.getLogger(__name__)
+
+
+def prepare_prompt(text: str, classifier: DocumentClassifier) -> PreparedPrompt:
+    """Keep the original routed prompt without examples for classify.py."""
+    return render_prompt(text, classifier.classify(text))
 
 
 def _parse_args() -> tuple[list[Path], bool]:
@@ -44,12 +50,6 @@ def _parse_args() -> tuple[list[Path], bool]:
     else:
         parser.error(f"Файл или каталог не найден: {args.path}")
     return paths, args.record
-
-
-def _write_report(output: Path, report: dict) -> None:
-    temporary = output.with_suffix(".tmp")
-    temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    temporary.replace(output)
 
 
 def main() -> int:
@@ -85,7 +85,7 @@ def main() -> int:
         }
         try:
             directory.mkdir(parents=True, exist_ok=True)
-            _write_report(output, report)
+            write_report(output, report)
         except OSError as exc:
             logger.error("Не удалось создать отчёт: %s", exc)
             return 1
@@ -109,7 +109,7 @@ def main() -> int:
             attempt["seconds"] = round(perf_counter() - start, 3)
             attempts.append(attempt)
             try:
-                _write_report(output, report)
+                write_report(output, report)
             except OSError as exc:
                 logger.error("Не удалось обновить отчёт: %s", exc)
                 return 1

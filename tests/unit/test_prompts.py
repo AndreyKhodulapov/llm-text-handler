@@ -2,11 +2,17 @@ import json
 
 import pytest
 
-from classification_pipeline import render_prompt
-from errors import ModelResponseError
-from prompts import MAX_ISSUE_CHARS, MAX_ISSUES, MAX_PREVIOUS_RESPONSE_CHARS, build_fallback_prompt, example_for
-from routing import select_example
-from schemas import JudgeResult, StructuredTextResult
+from app.core.errors import ModelResponseError
+from app.graph.classification_pipeline import render_prompt
+from app.graph.prompts import (
+    MAX_ISSUE_CHARS,
+    MAX_ISSUES,
+    MAX_PREVIOUS_RESPONSE_CHARS,
+    build_fallback_prompt,
+    example_for,
+)
+from app.graph.routing import select_example
+from app.graph.schemas import JudgeResult, StructuredTextResult
 
 
 @pytest.fixture

@@ -6,9 +6,9 @@
 
 ## Воспроизведение
 
-После [установки и загрузки моделей](../../README.md#локальный-граф) выполни из корня проекта. Команда собирает во временном каталоге ссылки на десять исходников из выборки 4.4. CLI обрабатывает их в алфавитном порядке. Предсказания и ответы создаются заново. В текущей версии каждый валидный ответ дополнительно проверяет Judge.
+После [установки и загрузки моделей](../../README.md#локальный-граф) выполни из корня проекта. Команда собирает во временном каталоге ссылки на десять исходников из выборки 4.4. CLI обрабатывает их в алфавитном порядке. Предсказания и ответы создаются заново. В текущей версии граф вызывает Judge по результатам NLI или для обязательной повторной проверки.
 
-Для сравнения языков на 5.6б без Judge выполняй команду на коммите `c83de4c` с русскими инструкциями по умолчанию. Если первые четыре результата доступны локально, замени `for stem in CASES:` на `for stem in ("mixed_language", "my_meeting", "my_support", "my_unclear", "one_fact", "sales_selection"):`. Для воспроизведения английского варианта на том же коммите замени блок `subprocess.run(...)` внутри `with` на вызов ниже.
+Для сравнения языков на 5.6б без Judge выполняй команду на коммите `c83de4c` с русскими инструкциями по умолчанию. На этом коммите вместо `"-m", "experiments.main"` передай `"main.py"`. Если первые четыре результата доступны локально, замени `for stem in CASES:` на `for stem in ("mixed_language", "my_meeting", "my_support", "my_unclear", "one_fact", "sales_selection"):`. Для воспроизведения английского варианта на том же коммите замени блок `subprocess.run(...)` внутри `with` на вызов ниже.
 
 ```sh
 .venv/bin/python - <<'PY'
@@ -25,7 +25,7 @@ with TemporaryDirectory() as directory:
         source = Path("sample_inputs") / f"{stem}.txt"
         (Path(directory) / source.name).symlink_to(source.resolve())
     subprocess.run(
-        [sys.executable, "main.py", "--graph", "--record", "local", directory],
+        [sys.executable, "-m", "experiments.main", "--graph", "--record", "local", directory],
         env={**os.environ, "HF_HUB_OFFLINE": "1"}, check=True,
     )
 PY
@@ -50,10 +50,10 @@ PY
 
 Полный локальный отчёт прогона хранится в `experiments/local/graph_20261221T072051456063Z.json`. Он содержит исходные сообщения и контактные данные и исключён из Git.
 
-- Python 3.12.4, OpenAI SDK 2.54.0. Ревизии BGE-M3 и RuBERT закреплены в [classifier.py](../../classifier.py).
+- Python 3.12.4, OpenAI SDK 2.54.0. Ревизии BGE-M3 и RuBERT закреплены в [classifier.py](../../app/models/classifier.py).
 - Ollama 0.40.22, в контроле 0.40.25. Модель `qwen3:4b` Q4_K_M, digest `359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`. Во время генерации `/api/ps` показал контекст 4096.
-- [LLMClient](../../llm_client.py) вызывал `http://127.0.0.1:11434/v1/chat/completions`. В контроле использовался `/api/chat`. Запросы задавали `reasoning_effort=none`, `response_format=json_object`, `stream=false`, `temperature=0`, `seed=42`, `max_tokens=1024`. Размер контекста в запрос не передавали. Внешних вызовов LLM не было.
-- SHA-256 [примеров](../../resources/examples.json) равен `214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582`. После приведения к порядку выборки все десять пар сообщений посимвольно совпали с сохранёнными перед изменениями. Совпала и [контрольная сумма](../routing/api.py) `2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720`.
+- [LLMClient](../../app/models/llm_client.py) вызывал `http://127.0.0.1:11434/v1/chat/completions`. В контроле использовался `/api/chat`. Запросы задавали `reasoning_effort=none`, `response_format=json_object`, `stream=false`, `temperature=0`, `seed=42`, `max_tokens=1024`. Размер контекста в запрос не передавали. Внешних вызовов LLM не было.
+- SHA-256 [примеров](../../app/resources/examples.json) равен `214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582`. После приведения к порядку выборки все десять пар сообщений посимвольно совпали с сохранёнными перед изменениями. Совпала и [контрольная сумма](../routing/api.py) `2c04e5be9e0cfe9f288bb11b4d9fd6d8c1681d497002b31e2d447e1e21e23720`.
 
 ## Прохождение графа
 

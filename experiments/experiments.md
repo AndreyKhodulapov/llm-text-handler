@@ -262,7 +262,7 @@ If a request requires such access, briefly state the limitation and give the aut
 
 **Гипотеза.** Более короткая системная инструкция с явным порядком «точность → релевантность → полезность» позволит сохранить качество V2 при меньшем числе входных токенов. Сравниваем совокупный эффект сокращения и перестройки правил. Отдельно влияние порядка не измеряем.
 
-В [prompts.py](../prompts.py) у `PRIORITIZED` 148 слов в системной инструкции против 191 у `SEMANTIC` по `str.split()`. Сохранены шаблон V2, JSON с тремя полями, лимиты 40/20/60 и один вызов на текст. Сокращение в словах и экономию токенов измеряем отдельно.
+У [PRIORITIZED](prompts.py) 148 слов в системной инструкции против 191 у [SEMANTIC](../app/graph/prompts.py) по `str.split()`. Сохранены шаблон V2, JSON с тремя полями, лимиты 40/20/60 и один вызов на текст. Сокращение в словах и экономию токенов измеряем отдельно.
 
 ### Как оценивать V3
 
@@ -448,7 +448,7 @@ inputs="$sets/original"
 for version in v2 v3; do
   LLM_BASE_URL=https://openrouter.ai/api/v1 \
     LLM_MODEL=nvidia/nemotron-3.5-super-vl:free LLM_REASONING_EFFORT=none \
-    PROMPT_VERSION="$version" python main.py --record api "$inputs" || break
+    PROMPT_VERSION="$version" python -m experiments.main --record api "$inputs" || break
 done
 ```
 
@@ -459,5 +459,5 @@ done
 ```sh
 LLM_API_KEY=ollama LLM_BASE_URL=http://127.0.0.1:11434/v1 \
   LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none PROMPT_VERSION=v3 \
-  python main.py --record local "$inputs"
+  python -m experiments.main --record local "$inputs"
 ```

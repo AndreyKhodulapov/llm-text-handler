@@ -5,14 +5,14 @@ import pytest
 from httpx import Request, Response
 from openai import APIStatusError
 
-from classifier import DocumentClassifier
-from schemas import ClassificationResult
+from app.graph.schemas import ClassificationResult
+from app.models.classifier import DocumentClassifier
 
 
 @pytest.fixture(autouse=True)
 def retry_sleep(monkeypatch):
     sleep = Mock()
-    monkeypatch.setattr("llm_client.sleep", sleep)
+    monkeypatch.setattr("app.models.llm_client.sleep", sleep)
     return sleep
 
 

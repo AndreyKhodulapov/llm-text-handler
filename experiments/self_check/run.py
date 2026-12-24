@@ -7,7 +7,7 @@ from itertools import combinations_with_replacement
 from pathlib import Path
 from statistics import median
 
-from extraction import extract_meaning
+from app.graph.extraction import extract_meaning
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]

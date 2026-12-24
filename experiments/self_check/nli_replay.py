@@ -7,9 +7,9 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-from classifier import CATEGORY_MODEL, CATEGORY_REVISION
-from schemas import StructuredTextResult
-from utils import read_document
+from app.graph.schemas import StructuredTextResult
+from app.models.classifier import CATEGORY_MODEL, CATEGORY_REVISION
+from experiments.utils import read_document
 
 from .nli import load_model, score_pair
 from .run import ROOT, annotated_responses

@@ -6,12 +6,12 @@ from uuid import UUID, uuid4
 
 from openai import APIError
 
-from extraction import ExtractedMeaning
-from graph import END, StepTrace, StopReason
-from llm_client import complete_with_retry
-from prompts import CorrectionFeedback
-from routing import InstructionLanguage
-from schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
+from app.graph.extraction import ExtractedMeaning
+from app.graph.graph import END, StepTrace, StopReason
+from app.graph.prompts import CorrectionFeedback
+from app.graph.routing import InstructionLanguage
+from app.graph.schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
+from app.models.llm_client import complete_with_retry
 
 type RunStatus = Literal["queued", "running", "succeeded", "failed"]
 
