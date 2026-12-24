@@ -8,7 +8,9 @@ from time import perf_counter
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 
+from app.api.routes import router, validation_error_handler
 from app.core.pipeline_logging import graph_logging, log_event, log_failure
 from app.core.settings import (
     LLMSettings, QueueSettings, documents_dir, pipeline_debug, pipeline_log_file, self_check_threshold,
@@ -94,4 +96,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log_event(logging.INFO, event="stopped")
 
 
-app = FastAPI(title="LLM Text Handler", lifespan=lifespan)
+class TextHandlerAPI(FastAPI):
+    def openapi(self) -> dict:
+        schema = super().openapi()
+        # FastAPI drops nulls from examples, but PipelineResponse requires this key.
+        paths = schema["paths"]
+        invalid = paths["/runs"]["post"]["responses"]["422"]
+        result = paths["/runs/{user_name}/{run_id}"]["get"]["responses"]["200"]
+        invalid["content"]["application/json"]["example"]["response"] = None
+        result["content"]["application/json"]["examples"]["pending"]["value"]["response"] = None
+        return schema
+
+
+app = TextHandlerAPI(title="LLM Text Handler", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.include_router(router)

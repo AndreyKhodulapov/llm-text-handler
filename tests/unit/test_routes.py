@@ -1,0 +1,135 @@
+from unittest.mock import Mock
+from uuid import uuid4
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.api.schemas import RunAccepted
+from app.core.errors import EmptyInputError, EmptyUserNameError, RunServiceUnavailableError, RunStoreUnavailableError
+from app.graph.schemas import PipelineResponse
+from app.graph.state import RunContext, RunSnapshot
+from app.main import app
+from app.services.run_service import RunService
+
+
+@pytest.fixture
+def service(monkeypatch):
+    service = Mock(spec_set=RunService)
+    monkeypatch.setattr(app.state, "run_service", service, raising=False)
+    monkeypatch.setattr(app.state, "debug", False, raising=False)
+    return service
+
+
+@pytest.fixture
+async def client(service):
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        yield client
+
+
+@pytest.mark.anyio
+async def test_submit_returns_only_receipt(client, service):
+    context = RunContext(user_id="Ира")
+    service.submit.return_value = context
+    text = "  На встрече договорились.\n"
+    response = await client.post("/runs", data={"user_name": context.user_id, "text": text})
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "run_id": str(context.run_id),
+        "created_at": context.created_at.isoformat().replace("+00:00", "Z"),
+        "status": "queued",
+    }
+    service.submit.assert_awaited_once_with(context.user_id, text)
+    service.get.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("field", "error"), [("text", EmptyInputError()), ("user_name", EmptyUserNameError())])
+@pytest.mark.parametrize("value", [None, "", " \t\n"])
+async def test_invalid_form(client, service, field, error, value):
+    form = {"user_name": "user", "text": "private"}
+    if value is None:
+        del form[field]
+    else:
+        form[field] = value
+    service.submit.side_effect = error
+    response = await client.post("/runs", data=form)
+
+    assert response.status_code == 422
+    assert response.json() == {"status": "VALIDATION_ERROR", "message_for_user": str(error), "response": None}
+    if not value:
+        service.submit.assert_not_awaited()
+    else:
+        service.submit.assert_awaited_once_with(form["user_name"], form["text"])
+
+
+@pytest.mark.anyio
+async def test_file_instead_of_text_is_rejected(client, service):
+    response = await client.post("/runs", data={"user_name": "user"}, files={"text": ("note", b"private")})
+    assert response.status_code == 422
+    assert response.json()["status"] == "VALIDATION_ERROR"
+    assert "private" not in response.text
+    service.submit.assert_not_awaited()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("error", [RunServiceUnavailableError, RunStoreUnavailableError, OSError])
+async def test_submit_unavailable(client, service, error):
+    service.submit.side_effect = error("private")
+    response = await client.post("/runs", data={"user_name": "user", "text": "text"})
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Приём документов временно недоступен"}
+
+
+@pytest.mark.anyio
+async def test_missing_and_foreign_runs_are_indistinguishable(client, service):
+    service.get.return_value = None
+    run_id = uuid4()
+    for name in ("owner", "other"):
+        response = await client.get(f"/runs/{name}/{run_id}")
+        assert response.status_code == 404
+        assert response.json() == {"detail": "Запуск не найден"}
+        service.get.assert_called_with(name, run_id)
+
+
+@pytest.mark.anyio
+async def test_bad_uuid_uses_standard_path_validation(client, service):
+    response = await client.get("/runs/user/invalid")
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["path", "run_id"]
+    service.get.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("debug", [True, False])
+@pytest.mark.parametrize("status", ["queued", "running", "failed"])
+async def test_pending_does_not_expose_internal_details(client, service, debug, status):
+    context = RunContext(user_id="Ира")
+    snapshot = {
+        "queued": RunSnapshot.queued(context),
+        "running": RunSnapshot.reading_document(context),
+        "failed": RunSnapshot.failed_before_graph(context, "read_document", OSError("private")),
+    }[status]
+    service.get.return_value = snapshot
+    app.state.debug = debug
+    response = await client.get(f"/runs/Ира/{context.run_id}")
+    assert response.status_code == 200
+    assert response.json() == snapshot.to_response(debug=debug).model_dump()
+    service.get.assert_called_once_with("Ира", context.run_id)
+
+
+def test_openapi_documents_required_form_and_public_examples():
+    spec = app.openapi()
+    post = spec["paths"]["/runs"]["post"]
+    form = post["requestBody"]["content"]["application/x-www-form-urlencoded"]["schema"]
+    schema = spec["components"]["schemas"][form["$ref"].split("/")[-1]]
+    assert set(schema["required"]) == {"user_name", "text"}
+    get = spec["paths"]["/runs/{user_name}/{run_id}"]["get"]
+    assert set(post["responses"]) == {"202", "422", "503"}
+    assert set(get["responses"]) == {"200", "404", "422", "503"}
+    RunAccepted.model_validate(post["responses"]["202"]["content"]["application/json"]["example"])
+    invalid = post["responses"]["422"]["content"]["application/json"]["example"]
+    assert PipelineResponse.model_validate(invalid).status == "VALIDATION_ERROR"
+    examples = get["responses"]["200"]["content"]["application/json"]["examples"]
+    assert PipelineResponse.model_validate(examples["pending"]["value"]).status == "PENDING"
+    assert PipelineResponse.model_validate(examples["done"]["value"]).status == "DONE"
