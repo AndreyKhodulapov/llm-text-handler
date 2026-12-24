@@ -3,10 +3,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Form, HTTPException, Request
 
-from app.api.v1.schemas import (
-    NOT_FOUND, READ_UNAVAILABLE, RESULT_RESPONSES, SUBMIT_RESPONSES, SUBMIT_UNAVAILABLE, RunAccepted,
-)
-from app.core.errors import RunServiceUnavailableError, RunStoreUnavailableError
+from app.api.v1.schemas import NOT_FOUND, RESULT_RESPONSES, SUBMIT_RESPONSES, RunAccepted
+from app.core.errors import RunStoreUnavailableError
 from app.graph.schemas import PipelineResponse
 from app.services.run_service import RunService
 
@@ -29,8 +27,8 @@ async def submit_run(
     service: RunService = request.app.state.run_service
     try:
         context = await service.submit(user_name, text)
-    except (RunServiceUnavailableError, RunStoreUnavailableError, OSError) as exc:
-        raise HTTPException(status_code=503, detail=SUBMIT_UNAVAILABLE) from exc
+    except OSError as exc:
+        raise RunStoreUnavailableError() from exc
     return RunAccepted(run_id=context.run_id, created_at=context.created_at, status="queued")
 
 
@@ -41,10 +39,7 @@ async def get_run(request: Request, user_name: str, run_id: UUID) -> PipelineRes
     PENDING с status=failed означает завершение с ошибкой. Чужой и неизвестный UUID дают одинаковый ответ 404.
     """
     service: RunService = request.app.state.run_service
-    try:
-        snapshot = service.get(user_name, run_id)
-    except RunStoreUnavailableError as exc:
-        raise HTTPException(status_code=503, detail=READ_UNAVAILABLE) from exc
+    snapshot = service.get(user_name, run_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
     return snapshot.to_response(debug=request.app.state.debug)

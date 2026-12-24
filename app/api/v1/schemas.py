@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, UUID4
 
+from app.api.errors import BAD_REQUEST, error_response, server_error_response
 from app.core.errors import EmptyInputError
 from app.graph.schemas import PipelineResponse
 
@@ -13,20 +14,7 @@ class RunAccepted(BaseModel):
     status: Literal["queued"]
 
 
-class ErrorResponse(BaseModel):
-    detail: str
-
-
 NOT_FOUND = "Запуск не найден"
-SUBMIT_UNAVAILABLE = "Приём документов временно недоступен"
-READ_UNAVAILABLE = "Чтение результата временно недоступно"
-
-
-def error_response(message: str) -> dict:
-    return {
-        "model": ErrorResponse, "description": message,
-        "content": {"application/json": {"example": {"detail": message}}},
-    }
 
 
 SUBMIT_RESPONSES = {
@@ -38,6 +26,7 @@ SUBMIT_RESPONSES = {
             "status": "queued",
         }}},
     },
+    400: error_response(BAD_REQUEST),
     422: {
         "model": PipelineResponse,
         "description": "Необходимо указать имя пользователя и текст",
@@ -45,7 +34,7 @@ SUBMIT_RESPONSES = {
             "status": "VALIDATION_ERROR", "message_for_user": str(EmptyInputError()), "response": None,
         }}},
     },
-    503: error_response(SUBMIT_UNAVAILABLE),
+    503: server_error_response("Приём документов временно недоступен"),
 }
 
 RESULT_RESPONSES = {
@@ -71,5 +60,5 @@ RESULT_RESPONSES = {
         }}},
     },
     404: error_response(NOT_FOUND),
-    503: error_response(READ_UNAVAILABLE),
+    503: server_error_response("Чтение результата временно недоступно"),
 }

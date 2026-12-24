@@ -9,8 +9,11 @@ from typing import AsyncGenerator
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
 
+from app.api.errors import SafeHTTPErrorMiddleware, http_error_handler, server_error_response
 from app.api.inner import router as inner_router
+from app.api.v1 import V1_PREFIX
 from app.api.v1.handlers import validation_error_handler
 from app.api.v1.routes import RESULT_PATH, SUBMIT_PATH, router as v1_router
 from app.core.errors import EmptyInputError, EmptyUserNameError
@@ -26,7 +29,6 @@ from app.repositories.run_repository import RunRepository
 from app.services.run_service import RunService
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
-V1_PREFIX = "/v1"
 
 
 def _prepare_directories(documents: Path) -> None:
@@ -115,7 +117,11 @@ class TextHandlerAPI(FastAPI):
 
 
 app = TextHandlerAPI(title="LLM Text Handler", lifespan=lifespan)
+app.add_middleware(SafeHTTPErrorMiddleware)
+app.add_exception_handler(HTTPException, http_error_handler)
 for error in (RequestValidationError, EmptyInputError, EmptyUserNameError):
     app.add_exception_handler(error, validation_error_handler)
-app.include_router(v1_router, prefix=V1_PREFIX)
+app.include_router(
+    v1_router, prefix=V1_PREFIX, responses={500: server_error_response("Внутренняя ошибка сервиса")},
+)
 app.include_router(inner_router)

@@ -120,7 +120,7 @@ async def test_read_outage_preserves_saved_result(client, store, source_text, mo
     with patch.object(store, "get", side_effect=RunStoreUnavailableError("private")):
         response = await client.get(f"/v1/request/owner/{run_id}")
         assert response.status_code == 503
-        assert response.json() == {"detail": "Чтение результата временно недоступно"}
+        assert response.json() == {"detail": "Не удалось выполнить запрос. Попробуйте позже."}
 
     response = await client.get(f"/v1/request/owner/{run_id}")
     assert response.status_code == 200

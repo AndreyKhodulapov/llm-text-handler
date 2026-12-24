@@ -107,7 +107,7 @@ async def test_submit_unavailable(client, service, error):
     service.submit.side_effect = error("private")
     response = await client.post("/v1/run", data={"user_name": "user", "text": "text"})
     assert response.status_code == 503
-    assert response.json() == {"detail": "Приём документов временно недоступен"}
+    assert response.json() == {"detail": "Не удалось выполнить запрос. Попробуйте позже."}
 
 
 @pytest.mark.anyio
@@ -151,8 +151,8 @@ def test_openapi_documents_required_form_and_public_examples():
     schema = spec["components"]["schemas"][form["$ref"].split("/")[-1]]
     assert set(schema["required"]) == {"user_name", "text"}
     get = spec["paths"]["/v1/request/{user_name}/{run_id}"]["get"]
-    assert set(post["responses"]) == {"202", "422", "503"}
-    assert set(get["responses"]) == {"200", "404", "422", "503"}
+    assert set(post["responses"]) == {"202", "400", "422", "500", "503"}
+    assert set(get["responses"]) == {"200", "404", "422", "500", "503"}
     RunAccepted.model_validate(post["responses"]["202"]["content"]["application/json"]["example"])
     invalid = post["responses"]["422"]["content"]["application/json"]["example"]
     assert PipelineResponse.model_validate(invalid).status == "VALIDATION_ERROR"
