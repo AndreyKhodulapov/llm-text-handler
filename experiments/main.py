@@ -22,7 +22,7 @@ from app.graph.routing import InstructionLanguage
 from app.graph.schemas import PipelineResponse
 from app.graph.state import PipelineState, RunSnapshot
 from app.models.classifier import DocumentClassifier
-from app.repositories.run_store import RunStore
+from app.repositories.run_repository import RunRepository
 from experiments.pipeline import process_text
 from experiments.prompts import PROMPTS
 from experiments.utils import read_document, write_report
@@ -88,7 +88,7 @@ def run_local_graph(
     judge_settings = settings.judge_from_env()
     graph = None
     setup_error = None
-    store = RunStore()
+    store = RunRepository()
     responses: list[PipelineResponse] = []
     report = None
     failed = False

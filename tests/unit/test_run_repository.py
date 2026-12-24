@@ -1,13 +1,21 @@
 from uuid import uuid4
 
+import pytest
+
 from app.graph.graph import StepTrace
 from app.graph.schemas import StructuredTextResult
 from app.graph.state import PipelineState, RunContext, RunSnapshot
-from app.repositories.run_store import RunStore
+from app.repositories.run_repository import RunRepository
 
 
 def test_queued_snapshot_has_no_public_result():
-    snapshot = RunSnapshot(RunContext(), "queued", None, (), None, None, None)
+    context = RunContext(user_id="owner")
+    runs = RunRepository()
+    runs.register(context)
+    assert runs.get_context(context.run_id) == context
+    assert runs.get(context.run_id, "other") is None
+    snapshot = runs.get(context.run_id, "owner")
+    assert snapshot == RunSnapshot(context, "queued", None, (), None, None, None)
     assert snapshot.to_response().model_dump() == {
         "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
     }
@@ -22,7 +30,7 @@ def test_running_snapshot_is_isolated_from_state_and_readers():
         key_points=["first", "second", "third"], final_answer="Reply",
     )
     state.history.append(StepTrace("validate", 0, "ok", None, "self_check", "fixed_edge", {"values": [1]}))
-    store = RunStore()
+    store = RunRepository()
 
     store.save(state, "self_check")
     state.history[0].metadata["values"].append(2)
@@ -54,7 +62,7 @@ def test_accepted_result_is_isolated_from_state_and_readers():
         summary="Summary", category="meeting", sentiment="neutral",
         key_points=["first", "second", "third"], final_answer="Reply",
     )
-    store = RunStore()
+    store = RunRepository()
     written = RunSnapshot.from_state(state, None)
     store.save_snapshot(written)
     state.result.key_points[0] = "changed state"
@@ -75,7 +83,7 @@ def test_failure_reason_only_describes_the_terminal_step():
                   {"error_kind": "judge_rejected", "issues": ["Private issue"]}),
         StepTrace("build_fallback", 2, None, "ValueError: Private error", None, "error"),
     ]
-    store = RunStore()
+    store = RunRepository()
     store.save(state, None)
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.failure_reason == "execution_error"
@@ -83,3 +91,18 @@ def test_failure_reason_only_describes_the_terminal_step():
         "status": "PENDING", "response": None,
         "message_for_user": "Ваш запрос в обработке [stage=build_fallback, status=failed]",
     }
+
+
+def test_rollback_only_removes_queued_runs():
+    context = RunContext()
+    runs = RunRepository()
+    runs.register(context)
+    with pytest.raises(ValueError):
+        runs.register(context)
+    runs.remove_queued(context.run_id)
+    assert runs.get(context.run_id, context.user_id) is None
+
+    runs.register(context)
+    runs.save(PipelineState("Text", context=context), "extract")
+    runs.remove_queued(context.run_id)
+    assert runs.get(context.run_id, context.user_id).status == "running"

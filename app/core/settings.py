@@ -7,6 +7,25 @@ from urllib.parse import urlsplit
 from app.models.llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
 
 
+@dataclass(frozen=True)
+class QueueSettings:
+    workers: int = 2
+    queue_size: int = 100
+
+    def __post_init__(self) -> None:
+        if self.workers < 1 or self.queue_size < 1:
+            raise ValueError("RUN_WORKERS и RUN_QUEUE_SIZE должны быть положительными целыми числами.")
+
+    @classmethod
+    def from_env(cls) -> "QueueSettings":
+        try:
+            workers = int(os.getenv("RUN_WORKERS", str(cls.workers)))
+            queue_size = int(os.getenv("RUN_QUEUE_SIZE", str(cls.queue_size)))
+        except ValueError as exc:
+            raise ValueError("RUN_WORKERS и RUN_QUEUE_SIZE должны быть целыми числами.") from exc
+        return cls(workers=workers, queue_size=queue_size)
+
+
 def pipeline_log_file() -> Path | None:
     value = os.getenv("PIPELINE_LOG_FILE", "").strip()
     return Path(value) if value else None

@@ -6,10 +6,10 @@ from app.core.errors import RunStoreUnavailableError
 from app.core.pipeline_logging import log_attempt, log_event, log_finished, log_node
 from app.graph.graph import PipelineGraph
 from app.graph.state import PipelineState, RunSnapshot
-from app.repositories.run_store import RunStore
+from app.repositories.run_repository import RunRepository
 
 
-def _save_snapshot(store: RunStore, snapshot: RunSnapshot) -> None:
+def save_snapshot_with_retry(store: RunRepository, snapshot: RunSnapshot) -> None:
     """Keep the same snapshot until storage recovers, without replaying a graph operation."""
     delay = 1
     while True:
@@ -25,7 +25,7 @@ def _save_snapshot(store: RunStore, snapshot: RunSnapshot) -> None:
             delay = min(delay * 2, 4)
 
 
-def execute_graph(graph: PipelineGraph[PipelineState], state: PipelineState, store: RunStore) -> RunSnapshot:
+def execute_graph(graph: PipelineGraph[PipelineState], state: PipelineState, store: RunRepository) -> RunSnapshot:
     """Run once and return the final snapshot without a separate storage read."""
     run_id = state.context.run_id
     stage = "graph"
@@ -38,7 +38,7 @@ def execute_graph(graph: PipelineGraph[PipelineState], state: PipelineState, sto
             return
         active_node = node
         stage = "snapshot_save"
-        _save_snapshot(store, RunSnapshot.from_state(current, node))
+        save_snapshot_with_retry(store, RunSnapshot.from_state(current, node))
         stage = node
         current.on_attempt = partial(log_attempt, run_id, node)
         log_event(logging.INFO, event="node_started", run_id=run_id, node=node)
@@ -48,7 +48,7 @@ def execute_graph(graph: PipelineGraph[PipelineState], state: PipelineState, sto
         graph.run(state, on_update=update, on_step=partial(log_node, run_id))
         stage = "snapshot_save"
         snapshot = RunSnapshot.from_state(state, None)
-        _save_snapshot(store, snapshot)
+        save_snapshot_with_retry(store, snapshot)
     except Exception as exc:
         # Callback failures can occur before the first trace. Never expose a partial result.
         error_type = type(exc).__name__
@@ -56,7 +56,7 @@ def execute_graph(graph: PipelineGraph[PipelineState], state: PipelineState, sto
         state.result = None
         snapshot = RunSnapshot.from_state(state, stage, error=error_type)
         try:
-            _save_snapshot(store, snapshot)
+            save_snapshot_with_retry(store, snapshot)
         except Exception as save_error:
             log_event(
                 logging.ERROR, event="snapshot_failed", run_id=run_id, error_type=type(save_error).__name__,

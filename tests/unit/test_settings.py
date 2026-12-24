@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.settings import LLMSettings, pipeline_debug, pipeline_log_file
+from app.core.settings import LLMSettings, QueueSettings, pipeline_debug, pipeline_log_file
 
 
 @pytest.mark.parametrize(("value", "expected"), [
@@ -57,3 +57,20 @@ def test_graph_timeout_rejects_invalid_values(graph_env, monkeypatch, name, valu
     monkeypatch.setenv(name, value)
     with pytest.raises(ValueError, match=name):
         LLMSettings.from_env(graph=True, local=True).judge_from_env()
+
+
+def test_queue_settings(monkeypatch):
+    monkeypatch.delenv("RUN_WORKERS", raising=False)
+    monkeypatch.delenv("RUN_QUEUE_SIZE", raising=False)
+    assert QueueSettings.from_env() == QueueSettings(workers=2, queue_size=100)
+    monkeypatch.setenv("RUN_WORKERS", "3")
+    monkeypatch.setenv("RUN_QUEUE_SIZE", "8")
+    assert QueueSettings.from_env() == QueueSettings(workers=3, queue_size=8)
+
+
+@pytest.mark.parametrize("name", ["RUN_WORKERS", "RUN_QUEUE_SIZE"])
+@pytest.mark.parametrize("value", ["0", "-1", "bad"])
+def test_queue_settings_reject_invalid_limits(monkeypatch, name, value):
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError, match=name):
+        QueueSettings.from_env()

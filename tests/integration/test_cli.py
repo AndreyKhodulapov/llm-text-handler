@@ -541,7 +541,7 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
     for index in range(3):
         (directory / f"{index}.txt").write_text(f"Private {index}", encoding="utf-8")
     monkeypatch.setenv("PIPELINE_DEBUG", "true")
-    save = main.RunStore.save_snapshot
+    save = main.RunRepository.save_snapshot
     runs = set()
 
     def fail_one(store, snapshot):
@@ -550,7 +550,7 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
             raise UnexpectedFailure("Private callback")
         save(store, snapshot)
 
-    monkeypatch.setattr(main.RunStore, "save_snapshot", fail_one)
+    monkeypatch.setattr(main.RunRepository, "save_snapshot", fail_one)
     create = sdk.return_value.chat.completions.create
     create.return_value = make_completion(json.dumps(generator_payload))
 

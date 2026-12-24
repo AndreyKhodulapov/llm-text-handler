@@ -8,14 +8,14 @@ from app.graph.executor import execute_graph
 from app.graph.graph import PipelineGraph, StepTrace
 from app.graph.schemas import StructuredTextResult
 from app.graph.state import PipelineState
-from app.repositories.run_store import RunStore
+from app.repositories.run_repository import RunRepository
 
 
 @pytest.mark.parametrize("success", [True, False])
 def test_retries_only_the_terminal_write(monkeypatch, caplog, generator_payload, labels, success):
     state = PipelineState("Private source")
     graph = Mock(spec=PipelineGraph)
-    store = Mock(spec=RunStore)
+    store = Mock(spec=RunRepository)
     sleep = Mock()
     monkeypatch.setattr("app.graph.executor.sleep", sleep)
     unavailable = RunStoreUnavailableError("Private error")
@@ -51,7 +51,7 @@ def test_retries_only_the_terminal_write(monkeypatch, caplog, generator_payload,
 def test_permanent_write_failure_does_not_retry_or_publish(monkeypatch, caplog):
     state = PipelineState("Private source")
     graph = Mock(spec=PipelineGraph)
-    store = Mock(spec=RunStore)
+    store = Mock(spec=RunRepository)
     sleep = Mock()
     monkeypatch.setattr("app.graph.executor.sleep", sleep)
     store.save_snapshot.side_effect = ValueError("Private failure")

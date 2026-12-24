@@ -6,6 +6,15 @@ class EmptyInputError(ValueError):
         super().__init__("Входной текст не должен быть пустым")
 
 
+class EmptyUserNameError(ValueError):
+    def __init__(self) -> None:
+        super().__init__("Имя пользователя не должно быть пустым")
+
+
+class RunServiceUnavailableError(RuntimeError):
+    """The service is not accepting work or has no free queue slots."""
+
+
 class RunStoreUnavailableError(RuntimeError):
     """Temporary storage failure. The same operation can be retried safely."""
 

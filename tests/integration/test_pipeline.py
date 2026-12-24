@@ -13,7 +13,7 @@ from app.graph.executor import execute_graph
 from app.graph.graph import END
 from app.graph.pipeline import build_pipeline
 from app.graph.state import PipelineState, RunContext
-from app.repositories.run_store import RunStore
+from app.repositories.run_repository import RunRepository
 
 
 BASE_PATH = ["extract", "classify", "build", "generate", "validate", "self_check"]
@@ -32,7 +32,7 @@ def test_full_document_path_skips_judge_at_threshold(
     classifier = make_classifier(scores=[0.8, 0.9, graph_threshold, 0.7])
     graph = build_pipeline(classifier, generator_factory, judge_client_factory=judge_factory)
 
-    store = RunStore()
+    store = RunRepository()
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
     assert state.stop_reason == "completed"
@@ -72,7 +72,7 @@ def test_first_judge_pass_publishes_candidate_only_at_end(
     generator = make_client(json.dumps(generator_payload))
     judge = make_client(PASS)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
     snapshots = []
 
     def save(state, node):
@@ -104,7 +104,7 @@ def test_judge_failure_requires_new_judgment_even_at_high_nli(
     generator = make_client(original, updated)
     judge = make_client(first, second)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -182,7 +182,7 @@ def test_corrected_generation_at_threshold_skips_judge(
     judge_factory = Mock()
     classifier = make_classifier(scores=[graph_threshold] * 4)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=judge_factory)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -220,7 +220,7 @@ def test_generator_correction_uses_normal_nli_route_and_spends_only_correction(
     generator = make_client("{}", json.dumps(generator_payload))
     judge = make_client(verdict)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -262,7 +262,7 @@ def test_repeated_invalid_generation_stops_at_revalidate(
     judge_factory = Mock()
     classifier = make_classifier()
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=judge_factory)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -304,7 +304,7 @@ def test_transient_failure_recovers_in_same_node(
     judge_factory = Mock(return_value=judge)
     classifier = make_classifier(scores=[0.4] * 4)
     graph = build_pipeline(classifier, generate_factory, judge_client_factory=judge_factory)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -348,7 +348,7 @@ def test_api_failure_records_final_error_and_stops_at_failed_node(
     judge = make_client(*judgments, *errors)
     classifier = make_classifier(scores=[0.4] * 8)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -410,7 +410,7 @@ def test_invalid_correction_after_judge_rejection_never_reuses_first_candidate(
     judge = make_client(FAIL)
     classifier = make_classifier(scores=[0.4] * 4 + [ValueError("NLI failed")])
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
@@ -492,7 +492,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
 
     judge = make_client('{"verdict":"PASS","issues":[]}')
     graph = build_pipeline(classifier, create_generator, judge_client_factory=lambda: judge)
-    store = RunStore()
+    store = RunRepository()
 
     def run(item):
         index, source = item

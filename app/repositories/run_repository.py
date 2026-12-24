@@ -2,15 +2,33 @@ from copy import deepcopy
 from threading import Lock
 from uuid import UUID
 
-from app.graph.state import PipelineState, RunSnapshot
+from app.graph.state import PipelineState, RunContext, RunSnapshot
 
 
-class RunStore:
+class RunRepository:
     """Keep the latest snapshot of each run in this process."""
 
     def __init__(self) -> None:
         self._runs: dict[UUID, RunSnapshot] = {}
         self._lock = Lock()
+
+    def register(self, context: RunContext) -> None:
+        with self._lock:
+            if context.run_id in self._runs:
+                raise ValueError("Запуск уже зарегистрирован")
+            self._runs[context.run_id] = RunSnapshot.queued(context)
+
+    def remove_queued(self, run_id: UUID) -> None:
+        """Roll back a submission only while it is still queued."""
+        with self._lock:
+            snapshot = self._runs.get(run_id)
+            if snapshot is not None and snapshot.status == "queued":
+                del self._runs[run_id]
+
+    def get_context(self, run_id: UUID) -> RunContext:
+        """Worker-only lookup of the immutable context for a queued UUID."""
+        with self._lock:
+            return self._runs[run_id].context
 
     def save(self, state: PipelineState, current_node: str | None) -> None:
         """Use as graph.run(state, on_update=store.save)."""

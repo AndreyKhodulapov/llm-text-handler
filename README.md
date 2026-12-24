@@ -120,7 +120,7 @@ HF_HUB_OFFLINE=1 .venv/bin/python -m experiments.main --graph --record local sam
 ]
 ```
 
-При сбое автоматической обработки `PENDING` означает, что запрос требует ручного разбора. Автоматической передачи оператору пока нет. [RunStore](app/repositories/run_store.py) хранит снимки только в памяти процесса. Для разбора после завершения CLI используй `--record local`.
+При сбое автоматической обработки `PENDING` означает, что запрос требует ручного разбора. Автоматической передачи оператору пока нет. [RunRepository](app/repositories/run_repository.py) хранит снимки только в памяти процесса. Для разбора после завершения CLI используй `--record local`.
 
 [validate_input(text)](app/graph/extraction.py) выбрасывает `EmptyInputError` до создания запуска. CLI возвращает `VALIDATION_ERROR` без вызовов моделей.
 

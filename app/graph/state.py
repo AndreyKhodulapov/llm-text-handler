@@ -122,6 +122,27 @@ class RunSnapshot:
     error: str | None
 
     @classmethod
+    def queued(cls, context: RunContext) -> Self:
+        return cls(
+            context=context, status="queued", current_node=None, history=(),
+            stop_reason=None, result=None, error=None,
+        )
+
+    @classmethod
+    def reading_document(cls, context: RunContext) -> Self:
+        return cls(
+            context=context, status="running", current_node="read_document", history=(),
+            stop_reason=None, result=None, error=None,
+        )
+
+    @classmethod
+    def failed_before_graph(cls, context: RunContext, stage: str, error: Exception) -> Self:
+        return cls(
+            context=context, status="failed", current_node=stage, history=(),
+            stop_reason="error", result=None, error=type(error).__name__,
+        )
+
+    @classmethod
     def from_state(cls, state: PipelineState, current_node: str | None, *, error: str | None = None) -> Self:
         """Freeze the current progress or the outcome of a completed graph."""
         status: RunStatus = "running"
