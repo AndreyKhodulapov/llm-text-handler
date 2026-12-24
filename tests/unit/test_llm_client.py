@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import pytest
@@ -6,6 +7,30 @@ from openai import APIConnectionError, APIError, APIStatusError
 
 from app.core.errors import ModelResponseError
 from app.models.llm_client import LLMClient, complete_with_retry
+
+
+@pytest.mark.parametrize("choices", [
+    {"unexpected": "Private"},
+    [None],
+    [SimpleNamespace(finish_reason="stop")],
+    [SimpleNamespace(message=None)],
+    [SimpleNamespace(message=SimpleNamespace())],
+    [SimpleNamespace(message=SimpleNamespace(content=[]))],
+    [SimpleNamespace(message=SimpleNamespace(content={"text": "Private"}))],
+], ids=["not-list", "null-choice", "missing-message", "null-message", "missing-content", "list", "object"])
+def test_malformed_completion_is_a_model_error(monkeypatch, choices):
+    sdk = Mock()
+    create = sdk.return_value.chat.completions.create
+    create.return_value = SimpleNamespace(choices=choices)
+    monkeypatch.setattr("app.models.llm_client.OpenAI", sdk)
+    client = LLMClient(api_key="test-key", base_url="http://localhost:11434/v1", model="test-model")
+
+    with pytest.raises(ModelResponseError) as error:
+        client.complete("Instructions", "Input")
+
+    assert error.value.reason == "malformed_response"
+    assert "Private" not in str(error.value)
+    create.assert_called_once()
 
 
 @pytest.mark.parametrize(("content", "finish_reason", "has_choices", "reason", "message"), [

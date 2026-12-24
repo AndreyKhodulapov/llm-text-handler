@@ -6,6 +6,10 @@ class EmptyInputError(ValueError):
         super().__init__("Входной текст не должен быть пустым")
 
 
+class RunStoreUnavailableError(RuntimeError):
+    """Temporary storage failure. The same operation can be retried safely."""
+
+
 class ModelResponseError(ValueError):
     """A defect in the model's output, distinct from an API or execution failure."""
 
@@ -15,7 +19,9 @@ class ModelResponseError(ValueError):
         self.details = details
 
 
-def require_content(content: str | None) -> str:
+def require_content(content: object) -> str:
+    if content is not None and not isinstance(content, str):
+        raise ModelResponseError("malformed_response", "Ожидался текстовый ответ модели.")
     if content is None or not content.strip():
         raise ModelResponseError("empty_response", "Модель вернула пустой ответ.")
     return content

@@ -9,11 +9,11 @@ from httpx import Request
 from openai import APITimeoutError
 
 from app.core.errors import ModelResponseError
+from app.graph.executor import execute_graph
 from app.graph.graph import END
 from app.graph.pipeline import build_pipeline
 from app.graph.state import PipelineState, RunContext
 from app.repositories.run_store import RunStore
-from experiments.main import _execute_graph
 
 
 BASE_PATH = ["extract", "classify", "build", "generate", "validate", "self_check"]
@@ -497,7 +497,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
     def run(item):
         index, source = item
         state = PipelineState(source, context=RunContext(user_id=f"user-{index}"))
-        _execute_graph(graph, state, store)
+        execute_graph(graph, state, store)
         return state
 
     with caplog.at_level(logging.INFO), ThreadPoolExecutor(max_workers=len(texts)) as pool:

@@ -4,7 +4,6 @@ import logging
 import os
 from dataclasses import asdict
 from datetime import datetime, timezone
-from functools import partial
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -13,10 +12,10 @@ from dotenv import load_dotenv
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
 from app.core.errors import EmptyInputError
-from app.core.pipeline_logging import graph_logging, log_attempt, log_event, log_failure, log_finished, log_node
+from app.core.pipeline_logging import graph_logging, log_failure
 from app.core.settings import LLMSettings, pipeline_debug, pipeline_log_file
+from app.graph.executor import execute_graph
 from app.graph.extraction import validate_input
-from app.graph.graph import PipelineGraph
 from app.graph.pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline
 from app.graph.prompts import EXAMPLES
 from app.graph.routing import InstructionLanguage
@@ -49,48 +48,6 @@ def _graph_attempt(path: Path, state: PipelineState, snapshot: RunSnapshot) -> d
         "raw_response": state.raw_response,
         "result": snapshot.result.model_dump() if snapshot.result else None,
     }
-
-
-def _execute_graph(
-    graph: PipelineGraph[PipelineState], state: PipelineState, store: RunStore, *, debug: bool = False,
-) -> tuple[RunSnapshot, PipelineResponse]:
-    run_id = state.context.run_id
-    stage = "graph"
-    active_node = None
-
-    def update(current: PipelineState, node: str | None) -> None:
-        nonlocal stage, active_node
-        active_node = node or active_node
-        stage = "snapshot_save"
-        store.save(current, node)
-        if node is not None:
-            stage = node
-            current.on_attempt = partial(log_attempt, run_id, node)
-            log_event(logging.INFO, event="node_started", run_id=run_id, node=node)
-
-    error_type = None
-    try:
-        graph.run(state, on_update=update, on_step=partial(log_node, run_id))
-        stage = "snapshot_get"
-        snapshot = store.get(run_id, state.context.user_id)
-        if snapshot is None:
-            raise RuntimeError("Отсутствует итоговый снимок запуска.")
-        stage = "response"
-        public = snapshot.to_response(debug=debug)
-    except Exception as exc:
-        # The executor records node errors itself. A callback can fail even before the first trace.
-        error_type = type(exc).__name__
-        state.stop_reason = "error"
-        state.result = None
-        snapshot = RunSnapshot(
-            context=state.context, status="failed", current_node=stage, history=tuple(state.history),
-            stop_reason="error", result=None, error=error_type,
-        )
-        public = PipelineResponse.pending(stage=stage, status="failed", debug=debug)
-    finally:
-        state.on_attempt = None
-    log_finished(state, snapshot, public.status, active_node, error_type)
-    return snapshot, public
 
 
 def _create_report(
@@ -167,7 +124,9 @@ def run_local_graph(
                 stage = "create_run"
                 state = PipelineState(text=text, generations=[] if report is not None else None)
                 stage = "graph"
-                snapshot, public = _execute_graph(graph, state, store, debug=debug)
+                snapshot = execute_graph(graph, state, store)
+                stage = "response"
+                public = snapshot.to_response(debug=debug)
         except EmptyInputError as exc:
             log_failure(stage, exc, document=index)
             error = type(exc).__name__

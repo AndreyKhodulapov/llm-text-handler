@@ -95,21 +95,29 @@ class LLMClient:
         )
 
         self.metadata = {
-            "generation_id": completion.id,
-            "actual_model": completion.model,
+            "generation_id": getattr(completion, "id", None),
+            "actual_model": getattr(completion, "model", None),
             "provider": getattr(completion, "provider", None),
             "finish_reason": None,
         }
-        if completion.usage:
-            self.usage = completion.usage.model_dump(include={"prompt_tokens", "completion_tokens"})
-            details = completion.usage.completion_tokens_details
-            self.usage["reasoning_tokens"] = details.reasoning_tokens if details else None
-        if not completion.choices:
+        usage = getattr(completion, "usage", None)
+        if callable(getattr(usage, "model_dump", None)):
+            self.usage = usage.model_dump(include={"prompt_tokens", "completion_tokens"})
+            details = getattr(usage, "completion_tokens_details", None)
+            self.usage["reasoning_tokens"] = getattr(details, "reasoning_tokens", None)
+
+        choices = getattr(completion, "choices", None)
+        if choices is not None and not isinstance(choices, list):
+            raise ModelResponseError("malformed_response", "Некорректный список вариантов ответа.")
+        if not choices:
             raise ModelResponseError("no_choices", "Модель не вернула ответ.")
 
-        choice = completion.choices[0]
-        self.metadata["finish_reason"] = choice.finish_reason
-        if choice.finish_reason == "length":
+        choice = choices[0]
+        self.metadata["finish_reason"] = getattr(choice, "finish_reason", None)
+        if self.metadata["finish_reason"] == "length":
             raise ModelResponseError("truncated_response", "Ответ модели был обрезан по лимиту токенов.")
 
-        return require_content(choice.message.content)
+        message = getattr(choice, "message", None)
+        if not hasattr(message, "content"):
+            raise ModelResponseError("malformed_response", "В ответе модели отсутствует сообщение или его содержимое.")
+        return require_content(message.content)

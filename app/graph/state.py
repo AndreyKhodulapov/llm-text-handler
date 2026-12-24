@@ -1,7 +1,8 @@
 from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Literal, Protocol
+from typing import Literal, Protocol, Self
 from uuid import UUID, uuid4
 
 from openai import APIError
@@ -119,6 +120,25 @@ class RunSnapshot:
     stop_reason: StopReason | None
     result: StructuredTextResult | None
     error: str | None
+
+    @classmethod
+    def from_state(cls, state: PipelineState, current_node: str | None, *, error: str | None = None) -> Self:
+        """Freeze the current progress or the outcome of a completed graph."""
+        status: RunStatus = "running"
+        if state.stop_reason == "error":
+            status = "failed"
+            # A callback may fail before the first trace or between successful nodes.
+            if error is None and state.history:
+                current_node = state.history[-1].node
+                error = state.history[-1].error
+        elif state.stop_reason == "completed":
+            status = "succeeded"
+
+        return cls(
+            context=state.context, status=status, current_node=current_node,
+            history=deepcopy(tuple(state.history)), stop_reason=state.stop_reason,
+            result=deepcopy(state.result) if status == "succeeded" else None, error=error,
+        )
 
     @property
     def failure_reason(self) -> str | None:

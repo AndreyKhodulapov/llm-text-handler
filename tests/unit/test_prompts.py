@@ -54,6 +54,7 @@ def test_correction_keeps_routed_prompt_and_original_document(labels, category, 
 @pytest.mark.parametrize(("reason", "response", "hint"), [
     ("empty_response", " \n", "ответ пуст"),
     ("no_choices", None, "ни одного варианта"),
+    ("malformed_response", None, "полный JSON одним сообщением"),
     ("truncated_response", None, "обрезан по лимиту токенов"),
 ])
 def test_client_defect_can_be_corrected_without_previous_text(original, reason, response, hint):

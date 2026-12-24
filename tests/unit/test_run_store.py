@@ -55,8 +55,11 @@ def test_accepted_result_is_isolated_from_state_and_readers():
         key_points=["first", "second", "third"], final_answer="Reply",
     )
     store = RunStore()
-    store.save(state, None)
+    written = RunSnapshot.from_state(state, None)
+    store.save_snapshot(written)
     state.result.key_points[0] = "changed state"
+    assert written.result.key_points[0] == "first"
+    written.result.key_points[0] = "changed writer"
 
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.to_response().response.key_points[0] == "first"
