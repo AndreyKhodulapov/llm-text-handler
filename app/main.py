@@ -1,15 +1,16 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from time import perf_counter
+from typing import AsyncGenerator
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
+from app.api.inner import router as inner_router
 from app.api.routes import router, validation_error_handler
 from app.core.pipeline_logging import graph_logging, log_event, log_failure
 from app.core.settings import (
@@ -54,7 +55,7 @@ def _load_classifier() -> DocumentClassifier:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     load_dotenv(PROJECT_DIR / ".env")
     with graph_logging(pipeline_log_file()):
         log_event(logging.INFO, event="startup")
@@ -85,6 +86,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         try:
             app.state.run_service = service
+            app.state.llm_settings = (generator, judge)
             app.state.debug = debug
             log_event(logging.INFO, event="ready", workers=queue.workers, queue_size=queue.queue_size)
             yield
@@ -92,6 +94,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             log_event(logging.INFO, event="shutdown")
             await service.stop()
             del app.state.run_service
+            del app.state.llm_settings
             del app.state.debug
             log_event(logging.INFO, event="stopped")
 
@@ -111,3 +114,4 @@ class TextHandlerAPI(FastAPI):
 app = TextHandlerAPI(title="LLM Text Handler", lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.include_router(router)
+app.include_router(inner_router)

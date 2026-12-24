@@ -697,6 +697,7 @@ def test_unavailable_log_file_is_nonfatal_and_does_not_print_tracebacks(
         path.mkdir()
     else:
         stream = Mock()
+        stream.tell.return_value = 0
         stream.write.side_effect = UnexpectedFailure("Private write error")
         monkeypatch.setattr(pipeline_logging._LogFile, "_open", lambda self: stream)
 

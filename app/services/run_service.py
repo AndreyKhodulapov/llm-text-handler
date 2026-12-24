@@ -31,6 +31,10 @@ class RunService:
         self._submissions_done = asyncio.Event()
         self._submissions_done.set()
 
+    @property
+    def ready(self) -> bool:
+        return self._accepting and any(not worker.done() for worker in self._workers)
+
     def start(self) -> None:
         if self._workers:
             raise RuntimeError("Обработчики уже запущены")
@@ -54,7 +58,7 @@ class RunService:
         validate_input(text)
         if not user_name.strip():
             raise EmptyUserNameError()
-        if not self._accepting:
+        if not self.ready:
             raise RunServiceUnavailableError("Приём заданий остановлен")
         # Reserve a queue slot before yielding to disk I/O.
         if self._queue.qsize() + self._submitting >= self._queue.maxsize:

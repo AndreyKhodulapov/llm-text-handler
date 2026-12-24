@@ -27,6 +27,35 @@ async def client(service):
 
 
 @pytest.mark.anyio
+async def test_ping_does_not_require_workers_or_models(client, service, monkeypatch):
+    service.ready = False
+    check = Mock()
+    monkeypatch.setattr("app.api.inner.check_llm_models", check)
+    response = await client.get("/ping")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+    assert (await client.get("/healthcheck")).status_code == 503
+    check.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_healthcheck_tracks_model_availability_without_submitting(client, service, monkeypatch):
+    service.ready = True
+    settings = (Mock(), Mock())
+    monkeypatch.setattr(app.state, "llm_settings", settings, raising=False)
+    check = Mock(side_effect=[RuntimeError("private"), None])
+    monkeypatch.setattr("app.api.inner.check_llm_models", check)
+    failed = await client.get("/healthcheck")
+    assert failed.status_code == 503
+    assert "private" not in failed.text
+    response = await client.get("/healthcheck")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready"}
+    check.assert_called_with(*settings)
+    service.submit.assert_not_called()
+
+
+@pytest.mark.anyio
 async def test_submit_returns_only_receipt(client, service):
     context = RunContext(user_id="Ира")
     service.submit.return_value = context

@@ -4,6 +4,7 @@ import logging
 import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from uuid import UUID
 
@@ -13,7 +14,7 @@ from app.graph.state import PipelineState, RunSnapshot
 logger = logging.getLogger(__name__)
 
 
-class _LogFile(logging.FileHandler):
+class _LogFile(RotatingFileHandler):
     def handleError(self, record: logging.LogRecord) -> None:
         # StreamHandler normally prints a traceback and the failed record to stderr.
         self.setLevel(logging.CRITICAL + 1)
@@ -50,7 +51,7 @@ def graph_logging(path: Path | None) -> Iterator[None]:
         if path is not None:
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                attach(_LogFile(path, mode="a", encoding="utf-8"))
+                attach(_LogFile(path, maxBytes=10 * 1024 * 1024, backupCount=3, encoding="utf-8"))
             except Exception as exc:
                 log_failure("log_open", exc)
         yield
