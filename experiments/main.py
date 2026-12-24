@@ -202,7 +202,7 @@ def _main() -> int:
     if args.graph:
         with graph_logging(pipeline_log_file()):
             try:
-                settings = LLMSettings.from_env(graph=True, local=args.record == "local")
+                settings = LLMSettings.from_env(graph=True, local=True)
                 return run_local_graph(paths, settings, record=bool(args.record))
             except Exception as exc:
                 log_failure("cli", exc)

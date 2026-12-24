@@ -1,0 +1,97 @@
+import asyncio
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+from time import perf_counter
+
+from dotenv import load_dotenv
+from fastapi import FastAPI
+
+from app.core.pipeline_logging import graph_logging, log_event, log_failure
+from app.core.settings import (
+    LLMSettings, QueueSettings, documents_dir, pipeline_debug, pipeline_log_file, self_check_threshold,
+)
+from app.graph.pipeline import build_pipeline
+from app.models.classifier import DocumentClassifier
+from app.models.llm_healthcheck import check_llm_models
+from app.repositories.document_repository import DocumentRepository
+from app.repositories.run_repository import RunRepository
+from app.services.run_service import RunService
+
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+
+
+def _prepare_directories(documents: Path) -> None:
+    from huggingface_hub.constants import HF_HUB_CACHE
+
+    try:
+        documents.mkdir(parents=True, exist_ok=True)
+        with NamedTemporaryFile(dir=documents):
+            pass
+    except OSError as exc:
+        raise RuntimeError(f"Проверь права на запись в DOCUMENTS_DIR ({type(exc).__name__}).") from None
+    try:
+        # A populated cache may be mounted read-only.
+        Path(HF_HUB_CACHE).mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise RuntimeError(f"Недоступен кэш Hugging Face ({type(exc).__name__}). Проверь HF_HOME.") from None
+
+
+def _load_classifier() -> DocumentClassifier:
+    started = perf_counter()
+    log_event(logging.INFO, event="classifier_loading")
+    classifier = DocumentClassifier.load()
+    try:
+        classifier.classify("На встрече обсудили задачи на неделю.")
+    except Exception as exc:
+        raise RuntimeError(f"Пробная классификация не удалась ({type(exc).__name__}).") from None
+    log_event(logging.INFO, event="classifier_ready", duration_ms=round((perf_counter() - started) * 1000))
+    return classifier
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    load_dotenv(PROJECT_DIR / ".env")
+    with graph_logging(pipeline_log_file()):
+        log_event(logging.INFO, event="startup")
+        stage = "settings"
+        try:
+            generator = LLMSettings.from_env(graph=True, local=False)
+            judge = generator.judge_from_env(local=False)
+            queue = QueueSettings.from_env()
+            directory = documents_dir()
+            debug = pipeline_debug()
+            threshold = self_check_threshold()
+            stage = "directories"
+            await asyncio.to_thread(_prepare_directories, directory)
+            stage = "llm"
+            await asyncio.to_thread(check_llm_models, generator, judge)
+            stage = "classifier"
+            classifier = await asyncio.to_thread(_load_classifier)
+            stage = "build_pipeline"
+            graph = build_pipeline(
+                classifier, generator.create_client, judge_client_factory=judge.create_client, threshold=threshold,
+            )
+            stage = "workers"
+            service = RunService(graph, RunRepository(), DocumentRepository(directory), queue)
+            service.start()
+        except Exception as exc:
+            log_failure(stage, exc)
+            raise
+
+        try:
+            app.state.run_service = service
+            app.state.debug = debug
+            log_event(logging.INFO, event="ready", workers=queue.workers, queue_size=queue.queue_size)
+            yield
+        finally:
+            log_event(logging.INFO, event="shutdown")
+            await service.stop()
+            del app.state.run_service
+            del app.state.debug
+            log_event(logging.INFO, event="stopped")
+
+
+app = FastAPI(title="LLM Text Handler", lifespan=lifespan)

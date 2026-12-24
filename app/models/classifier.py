@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Any, Self, TypeVar
 
@@ -17,6 +18,25 @@ CATEGORY_MODEL = "MoritzLaurer/bge-m3-zeroshot-v2.0"
 CATEGORY_REVISION = "9abf1c8aaeb82a2447809c20753ed0b106b76652"
 SENTIMENT_MODEL = "seara/rubert-base-cased-russian-sentiment"
 SENTIMENT_REVISION = "d09619927897994a405b7a087b2bb04c5921e3f7"
+
+# Both pinned revisions use a single safetensors file and a fast tokenizer.
+MODEL_FILES = ("config.json", "model.safetensors", "tokenizer_config.json", "tokenizer.json", "special_tokens_map.json")
+
+
+def _cached_file(name: str, revision: str, filename: str) -> Path:
+    from huggingface_hub import hf_hub_download, try_to_load_from_cache
+
+    cached = try_to_load_from_cache(name, filename, revision=revision)
+    if isinstance(cached, str):
+        return Path(cached)
+    try:
+        return Path(hf_hub_download(name, filename, revision=revision))
+    except Exception as exc:
+        raise RuntimeError(
+            f"Не удалось скачать {name}/{filename} ({type(exc).__name__}). "
+            "Проверь доступ к Hugging Face и права на запись в кэш."
+        ) from None
+
 
 # E7 used the same hypotheses and candidate order as E2.
 CATEGORY_HYPOTHESES: dict[Category, str] = {
@@ -53,13 +73,24 @@ class _Model:
             return self.tokenizer(text, return_tensors="pt", **options)
 
     @classmethod
-    def load(cls, name: str, revision: str) -> Self:
+    def load(cls, name: str, revision: str, vocabulary: str) -> Self:
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        model = AutoModelForSequenceClassification.from_pretrained(name, revision=revision, use_safetensors=True)
-        model.cpu().eval()
-        tokenizer = AutoTokenizer.from_pretrained(name, revision=revision)
-        max_length = min(tokenizer.model_max_length, model.config.max_position_embeddings)
+        # With a repo ID Transformers 4.57.6 may query tokenizer metadata even in local-only mode.
+        for filename in MODEL_FILES:
+            _cached_file(name, revision, filename)
+        snapshot = _cached_file(name, revision, vocabulary).parent
+        try:
+            model = AutoModelForSequenceClassification.from_pretrained(
+                snapshot, use_safetensors=True, local_files_only=True,
+            )
+            model.cpu().eval()
+            tokenizer = AutoTokenizer.from_pretrained(snapshot, local_files_only=True)
+            max_length = min(tokenizer.model_max_length, model.config.max_position_embeddings)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Не удалось загрузить {name} из кэша ({type(exc).__name__}). Проверь файлы ревизии {revision}."
+            ) from None
         return cls(model=model, tokenizer=tokenizer, max_length=max_length)
 
 
@@ -73,12 +104,12 @@ class DocumentClassifier:
     @classmethod
     def load(cls) -> Self:
         """Load both models once at startup and reuse them for all documents."""
-        category = _Model.load(CATEGORY_MODEL, CATEGORY_REVISION)
+        category = _Model.load(CATEGORY_MODEL, CATEGORY_REVISION, "sentencepiece.bpe.model")
         entailment_id = category.model.config.label2id.get("entailment")
         if entailment_id is None:
             raise ValueError("В конфигурации модели категории отсутствует метка entailment.")
 
-        sentiment = _Model.load(SENTIMENT_MODEL, SENTIMENT_REVISION)
+        sentiment = _Model.load(SENTIMENT_MODEL, SENTIMENT_REVISION, "vocab.txt")
         config = sentiment.model.config
         labels = tuple(config.id2label[i] for i in range(config.num_labels))
         if labels != ("neutral", "positive", "negative"):

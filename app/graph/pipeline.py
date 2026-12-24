@@ -17,9 +17,11 @@ def build_pipeline(
     *,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
     judge_client_factory: Callable[[], GenerationClient] | None = None,
+    threshold: float | None = None,
 ) -> PipelineGraph[PipelineState]:
     """Share the classifier. Each run owns its state and clients."""
-    threshold = self_check_threshold()
+    if threshold is None:
+        threshold = self_check_threshold()
     if judge_client_factory is None:
         judge_client_factory = client_factory
 

@@ -30,7 +30,7 @@ class _LogFile(logging.FileHandler):
 
 @contextmanager
 def graph_logging(path: Path | None) -> Iterator[None]:
-    """Scope handlers and SDK verbosity to this CLI invocation."""
+    """Scope handlers and SDK verbosity to the CLI invocation or application lifespan."""
     with ExitStack() as stack:
         for name in ("openai", "httpx", "httpcore"):
             sdk_logger = logging.getLogger(name)

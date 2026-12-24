@@ -7,6 +7,13 @@ from urllib.parse import urlsplit
 from app.models.llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
 
 
+def documents_dir() -> Path:
+    value = os.getenv("DOCUMENTS_DIR", "documents").strip()
+    if not value:
+        raise ValueError("DOCUMENTS_DIR не должен быть пустым.")
+    return Path(value).expanduser()
+
+
 @dataclass(frozen=True)
 class QueueSettings:
     workers: int = 2
@@ -31,11 +38,15 @@ def pipeline_log_file() -> Path | None:
     return Path(value) if value else None
 
 
-def pipeline_debug() -> bool:
-    value = os.getenv("PIPELINE_DEBUG", "false").strip().lower()
+def _env_bool(name: str, default: bool) -> bool:
+    value = os.getenv(name, str(default)).strip().lower()
     if value not in {"true", "false"}:
-        raise ValueError("PIPELINE_DEBUG должен быть true или false.")
+        raise ValueError(f"{name} должен быть true или false.")
     return value == "true"
+
+
+def pipeline_debug() -> bool:
+    return _env_bool("PIPELINE_DEBUG", False)
 
 
 def self_check_threshold() -> float:
@@ -75,9 +86,20 @@ def _graph_generation(prefix: str, defaults: GenerationSettings | None = None) -
     return GenerationSettings(temperature=temperature, seed=seed, max_tokens=max_tokens, stream=False)
 
 
-def _require_local(base_url: str, variable: str) -> None:
-    if urlsplit(base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
-        raise ValueError(f"Для --graph и --record local укажи локальный {variable} в .env.")
+def _validate_base_url(base_url: str, variable: str, *, local: bool) -> None:
+    message = f"Укажи корректный HTTP(S) адрес в {variable}."
+    try:
+        url = urlsplit(base_url)
+        port = url.port
+    except ValueError:
+        raise ValueError(message) from None
+    if (
+        url.scheme not in {"http", "https"} or port == 0 or url.username is not None
+        or not url.hostname or url.query or url.fragment or any(c.isspace() for c in base_url)
+    ):
+        raise ValueError(message)
+    if local and url.hostname not in {"localhost", "127.0.0.1", "::1", "host.docker.internal"}:
+        raise ValueError(f"Для локального запуска укажи локальный адрес в {variable}.")
 
 
 @dataclass(frozen=True)
@@ -88,12 +110,13 @@ class LLMSettings:
     reasoning_effort: str | None
     generation: GenerationSettings | None
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
+    check_models: bool = True
 
     @classmethod
     def from_env(cls, *, graph: bool, local: bool) -> "LLMSettings":
-        base_url = os.getenv("LLM_BASE_URL", "https://openrouter.ai/api/v1").strip()
+        base_url = os.getenv("LLM_BASE_URL", "" if graph else "https://openrouter.ai/api/v1").strip()
         if graph or local:
-            _require_local(base_url, "LLM_BASE_URL")
+            _validate_base_url(base_url, "LLM_BASE_URL", local=local)
         model = os.getenv("LLM_MODEL", "" if graph else "google/gemma-4-31b-it:free").strip()
         if not model:
             raise ValueError("Укажи LLM_MODEL в .env или в переменных окружения.")
@@ -107,16 +130,17 @@ class LLMSettings:
             reasoning_effort=os.getenv("LLM_REASONING_EFFORT"),
             generation=_graph_generation("LLM") if graph else None,
             timeout_seconds=_graph_timeout("LLM", 120.0) if graph else DEFAULT_TIMEOUT_SECONDS,
+            check_models=_env_bool("LLM_CHECK_MODELS", True) if graph and not local else True,
         )
 
-    def judge_from_env(self) -> "LLMSettings":
+    def judge_from_env(self, *, local: bool = True) -> "LLMSettings":
         """Inherit unset generator options without forwarding its key to another URL."""
         base_url = os.getenv("JUDGE_BASE_URL", self.base_url).strip()
-        _require_local(base_url, "JUDGE_BASE_URL")
+        _validate_base_url(base_url, "JUDGE_BASE_URL", local=local)
         model = os.getenv("JUDGE_MODEL", self.model).strip()
         if not model:
             raise ValueError("Укажи JUDGE_MODEL в .env или в переменных окружения.")
-        default_key = self.api_key if base_url == self.base_url else "ollama"
+        default_key = self.api_key if base_url.rstrip("/") == self.base_url.rstrip("/") else "unused"
         api_key = os.getenv("JUDGE_API_KEY", default_key).strip()
         if not api_key:
             raise ValueError("Укажи JUDGE_API_KEY в .env или в переменных окружения.")
@@ -127,6 +151,7 @@ class LLMSettings:
             reasoning_effort=os.getenv("JUDGE_REASONING_EFFORT", self.reasoning_effort),
             generation=_graph_generation("JUDGE", self.generation),
             timeout_seconds=_graph_timeout("JUDGE", self.timeout_seconds),
+            check_models=_env_bool("JUDGE_CHECK_MODELS", self.check_models) if not local else True,
         )
 
     def create_client(self) -> LLMClient:
