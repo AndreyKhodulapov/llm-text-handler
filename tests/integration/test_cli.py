@@ -9,9 +9,9 @@ import httpx
 import pytest
 from openai import OpenAI
 
-import main
-import nodes
-import pipeline_logging
+from app.core import pipeline_logging
+from app.graph import nodes
+from experiments import main
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def graph_cli(tmp_path, monkeypatch, make_classifier, graph_threshold):
     load_classifier = Mock(return_value=classifier)
     monkeypatch.setattr(main.DocumentClassifier, "load", load_classifier)
     sdk = Mock()
-    monkeypatch.setattr("llm_client.OpenAI", sdk)
+    monkeypatch.setattr("app.models.llm_client.OpenAI", sdk)
     return input_dir, load_classifier, load_dotenv, sdk
 
 
@@ -421,7 +421,7 @@ def test_graph_report_failure_does_not_log_exception_text(graph_cli, monkeypatch
     input_dir, _, _, sdk = graph_cli
     (input_dir / "1.txt").write_text("Document", encoding="utf-8")
     sdk.return_value.chat.completions.create.return_value = make_completion("invalid")
-    monkeypatch.setattr(main, "_write_report", Mock(side_effect=OSError("Private dummy-cli-key")))
+    monkeypatch.setattr(main, "write_report", Mock(side_effect=OSError("Private dummy-cli-key")))
     assert main.main() == 1
     assert "OSError" in caplog.text and "Private" not in caplog.text
 
@@ -436,7 +436,7 @@ def test_sdk_debug_and_api_error_cannot_expose_request_or_key(graph_cli, monkeyp
         return httpx.Response(401, json={"error": {"message": "Private error using dummy-cli-key"}})
 
     with httpx.Client(transport=httpx.MockTransport(reject)) as client:
-        monkeypatch.setattr("llm_client.OpenAI", partial(OpenAI, http_client=client))
+        monkeypatch.setattr("app.models.llm_client.OpenAI", partial(OpenAI, http_client=client))
         with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger="openai"):
             assert main.main() == 1
             assert logging.getLogger("openai").level == logging.DEBUG
@@ -541,14 +541,16 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
     for index in range(3):
         (directory / f"{index}.txt").write_text(f"Private {index}", encoding="utf-8")
     monkeypatch.setenv("PIPELINE_DEBUG", "true")
-    save = main.RunStore.save
+    save = main.RunRepository.save_snapshot
+    runs = set()
 
-    def fail_one(store, state, current_node):
-        if state.text == "Private 1" and current_node == node:
+    def fail_one(store, snapshot):
+        runs.add(snapshot.context.run_id)
+        if len(runs) == 2 and snapshot.current_node == node:
             raise UnexpectedFailure("Private callback")
-        save(store, state, current_node)
+        save(store, snapshot)
 
-    monkeypatch.setattr(main.RunStore, "save", fail_one)
+    monkeypatch.setattr(main.RunRepository, "save_snapshot", fail_one)
     create = sdk.return_value.chat.completions.create
     create.return_value = make_completion(json.dumps(generator_payload))
 
@@ -586,14 +588,14 @@ def test_report_failure_keeps_all_accepted_results(
     if stage == "report_create":
         monkeypatch.setattr(main, "_create_report", Mock(side_effect=failure))
     else:
-        write = main._write_report
+        write = main.write_report
 
         def fail_first(output, report):
             if len(report["attempts"]) == 1:
                 raise failure
             write(output, report)
 
-        monkeypatch.setattr(main, "_write_report", fail_first)
+        monkeypatch.setattr(main, "write_report", fail_first)
 
     assert main.main() == 1
 
@@ -695,6 +697,7 @@ def test_unavailable_log_file_is_nonfatal_and_does_not_print_tracebacks(
         path.mkdir()
     else:
         stream = Mock()
+        stream.tell.return_value = 0
         stream.write.side_effect = UnexpectedFailure("Private write error")
         monkeypatch.setattr(pipeline_logging._LogFile, "_open", lambda self: stream)
 

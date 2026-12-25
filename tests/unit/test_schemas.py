@@ -3,9 +3,10 @@ import json
 import pytest
 from pydantic import ValidationError
 
-from errors import ModelResponseError
-from prompts import example_block
-from schemas import JudgeResult, LegacyTextResult, PipelineResponse, StructuredTextResult, TextResult, parse_model_json
+from app.core.errors import ModelResponseError
+from app.graph.prompts import example_block
+from app.graph.schemas import JudgeResult, PipelineResponse, StructuredTextResult, TextResult, parse_model_json
+from experiments.schemas import LegacyTextResult
 
 
 @pytest.mark.parametrize(("schema", "raw"), [

@@ -3,8 +3,8 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from schemas import StructuredTextResult
-from self_check import evaluate_nli
+from app.graph.schemas import StructuredTextResult
+from app.graph.self_check import evaluate_nli
 
 
 @pytest.fixture

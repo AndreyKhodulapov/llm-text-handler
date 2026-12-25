@@ -2,7 +2,7 @@ import pytest
 from httpx import Request, Response
 from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
-from errors import is_retryable_api_error
+from app.core.errors import is_retryable_api_error
 
 
 @pytest.mark.parametrize(("status", "retryable"), [

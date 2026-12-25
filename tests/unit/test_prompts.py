@@ -2,11 +2,17 @@ import json
 
 import pytest
 
-from classification_pipeline import render_prompt
-from errors import ModelResponseError
-from prompts import MAX_ISSUE_CHARS, MAX_ISSUES, MAX_PREVIOUS_RESPONSE_CHARS, build_fallback_prompt, example_for
-from routing import select_example
-from schemas import JudgeResult, StructuredTextResult
+from app.core.errors import ModelResponseError
+from app.graph.classification_pipeline import render_prompt
+from app.graph.prompts import (
+    MAX_ISSUE_CHARS,
+    MAX_ISSUES,
+    MAX_PREVIOUS_RESPONSE_CHARS,
+    build_fallback_prompt,
+    example_for,
+)
+from app.graph.routing import select_example
+from app.graph.schemas import JudgeResult, StructuredTextResult
 
 
 @pytest.fixture
@@ -48,6 +54,7 @@ def test_correction_keeps_routed_prompt_and_original_document(labels, category, 
 @pytest.mark.parametrize(("reason", "response", "hint"), [
     ("empty_response", " \n", "ответ пуст"),
     ("no_choices", None, "ни одного варианта"),
+    ("malformed_response", None, "полный JSON одним сообщением"),
     ("truncated_response", None, "обрезан по лимиту токенов"),
 ])
 def test_client_defect_can_be_corrected_without_previous_text(original, reason, response, hint):

@@ -30,7 +30,7 @@ class RoutingApiTest(unittest.TestCase):
         self.enterContext(patch.object(api, "REPORT", self.path))
         self.enterContext(patch.object(api, "LOCAL_SETTINGS_REPORT", self.repeat_path))
         self.enterContext(patch.dict(os.environ, {"LLM_API_KEY": "test-key"}))
-        self.sdk = self.enterContext(patch("llm_client.OpenAI"))
+        self.sdk = self.enterContext(patch("app.models.llm_client.OpenAI"))
         self.create = self.sdk.return_value.chat.completions.create
         self.create.return_value = completion()
         self.output = self.enterContext(redirect_stdout(io.StringIO()))

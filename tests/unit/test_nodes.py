@@ -3,11 +3,11 @@ from unittest.mock import Mock
 
 import pytest
 
-import nodes
-from errors import EmptyInputError, ModelResponseError
-from extraction import validate_input
-from schemas import StructuredTextResult
-from state import PipelineState
+from app.core.errors import EmptyInputError, ModelResponseError
+from app.graph import nodes
+from app.graph.extraction import validate_input
+from app.graph.schemas import StructuredTextResult
+from app.graph.state import PipelineState
 
 
 @pytest.mark.parametrize("text", ["", " \n\t ", "\u00a0"])

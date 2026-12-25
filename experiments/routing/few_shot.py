@@ -3,8 +3,8 @@ import json
 from dataclasses import asdict
 from datetime import UTC, datetime
 
-from prompts import EXAMPLES, example_block
-from routing import select_instructions
+from app.graph.prompts import EXAMPLES, example_block
+from app.graph.routing import select_instructions
 
 from .run import MODEL, ROOT, SETTINGS, generate, ollama, prepare_cases
 

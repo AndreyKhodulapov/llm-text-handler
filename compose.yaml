@@ -1,0 +1,26 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      HF_HOME: /data/models
+      DOCUMENTS_DIR: /data/documents
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - models:/data/models
+      - documents:/data/documents
+      - logs:/app/logs
+    stop_grace_period: ${STOP_GRACE_PERIOD:-10m}
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/ping', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 5m
+
+volumes:
+  models:
+  documents:
+  logs:

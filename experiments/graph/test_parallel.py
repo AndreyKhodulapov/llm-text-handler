@@ -10,12 +10,12 @@ from unittest.mock import patch
 import torch
 from transformers import AutoTokenizer
 
-from classifier import (
+from app.graph.pipeline import build_pipeline
+from app.graph.state import PipelineState
+from app.models.classifier import (
     CATEGORY_MODEL, CATEGORY_REVISION, SENTIMENT_MODEL, SENTIMENT_REVISION, DocumentClassifier, _Model,
 )
-from pipeline import build_pipeline
-from state import PipelineState
-from utils import read_document
+from experiments.utils import read_document
 
 
 def cached_model(name, revision, classes):
