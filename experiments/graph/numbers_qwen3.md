@@ -2,11 +2,7 @@
 
 23 декабря 2026, коммит `bff22da`. Обработали 20 документов из `sample_inputs/` исходным русским `v2_routed` с маршрутными примерами. Генератор и Judge использовали `qwen3:4b` Q4_K_M, digest `359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7`. Ollama 0.40.25, локальный `/v1/chat/completions`, контекст 4096, CPU, четыре потока. Параметры `temperature=0`, `seed=42`, `max_tokens=1024`, `reasoning_effort=none`, `response_format=json_object`, `stream=false`. Обёртка прежнего прогона даёт таймаут 240 секунд без повторов. Подготовленные сообщения, маршруты и примеры совпали с [контролем на qwen3:4b-instruct](numbers_instruct.md) во всех 20 случаях.
 
-```sh
-HF_HUB_OFFLINE=1 LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none LLM_TEMPERATURE=0 \
-  LLM_SEED=42 LLM_MAX_TOKENS=1024 .venv/bin/python -u \
-  experiments/local/step57-instruct-run.py --graph --record local sample_inputs
-```
+Запускали [историческую команду контроля A](numbers_instruct.md#условия-прогона) с `LLM_MODEL=qwen3:4b`, `LLM_REASONING_EFFORT=none`, `LLM_TEMPERATURE=0`, `LLM_SEED=42` и `LLM_MAX_TOKENS=1024`. Для таймаута 240 с использовали локальную обёртку `step57-instruct-run.py`. Она и исходные отчёты остались в `experiments/local/`.
 
 ## Генерация
 
@@ -39,7 +35,7 @@ HF_HUB_OFFLINE=1 LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none LLM_TEMPERATURE=0 
 
 Все узлы заняли 25 мин 51 с. Вариант с числовой инструкцией в этот прогон не входил.
 
-[Сырые ответы и трассы](../local/graph_20261223T062111416145Z.json) · [Ручная разметка по файлам](../local/step57-qwen3-a-review.tsv)
+Локальные файлы контроля — `graph_20261223T062111416145Z.json` и `step57-qwen3-a-review.tsv`.
 
 ## Дополнительный прогон с числовой инструкцией на пяти файлах
 
@@ -55,6 +51,6 @@ HF_HUB_OFFLINE=1 LLM_MODEL=qwen3:4b LLM_REASONING_EFFORT=none LLM_TEMPERATURE=0 
 
 Схему и весь граф прошли 4/5 в новом варианте и 5/5 в контроле на этой пятёрке. Среди четырёх валидных пар в трёх прежнее числовое искажение сохранилось, в одной исправилась привязка даты, но повредился идентификатор с цифрами. Все четыре новых ответа получили ручной FAIL; Judge пропустил два. В `my_support` он впервые указал на реальную ошибку, повреждённый логин, и добавил два необоснованных замечания. Подборка целевая, поэтому по ней оцениваем исправление конкретных ошибок.
 
-[Сырой отчёт с числовой инструкцией](../local/graph_20261223T065404261685Z.json)
+Локальный отчёт с числовой инструкцией — `graph_20261223T065404261685Z.json`.
 
 Флаг `--number-guidance` удалён после эксперимента. Ручную разметку обоих прогонов использовали для [офлайн-проверки NLI перед Judge](../self_check/nli_replay_results.md).
