@@ -4,6 +4,8 @@ from typing import Literal, TypedDict
 from urllib.parse import urlsplit
 
 from openai import APIError, APIStatusError, OpenAI
+from openai.types.chat.completion_create_params import ResponseFormat
+from pydantic import BaseModel
 
 from app.core.errors import ModelResponseError, is_retryable_api_error, require_content
 
@@ -60,6 +62,7 @@ class LLMClient:
         reasoning_effort: str | None = None,
         generation: GenerationSettings | None = None,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        response_schema: type[BaseModel] | None = None,
     ) -> None:
         self._client = OpenAI(
             api_key=api_key,
@@ -71,6 +74,16 @@ class LLMClient:
         self.usage = None
         self._model = model
         self._generation = generation
+        self._response_format: ResponseFormat = {"type": "json_object"}
+        if response_schema is not None:
+            self._response_format = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": response_schema.__name__,
+                    "strict": True,
+                    "schema": response_schema.model_json_schema(),
+                },
+            }
         self.metadata = {}
         self._extra_body = None
         if reasoning_effort:
@@ -89,7 +102,7 @@ class LLMClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": text},
             ],
-            response_format={"type": "json_object"},
+            response_format=self._response_format,
             extra_body=self._extra_body,
             **(self._generation or {}),
         )
