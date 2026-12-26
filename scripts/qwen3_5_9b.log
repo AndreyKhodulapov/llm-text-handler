@@ -1,0 +1,306 @@
+Отчёт: /Users/andreykhodulapov/andrey_personal_projects/llm-text-handler/scripts/demo_20261226_150309_789886.log
+seed=42  documents=20  parallel_final=False
+sales_selection.txt  0.1s  queued  run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43
+sales_selection.txt  0.1s  extract  running
+sales_selection.txt  9.2s  generate  running
+sales_selection.txt  69.6s  self_check  running
+sales_selection.txt  73.6s  judge  running
+sales_selection.txt  114.0s  DONE
+{
+  "summary": "Пользователь ищет сервис управления задачами для удалённой команды из четырёх дизайнеров с бюджетом до 1500 рублей в месяц, интеграцией с Telegram и возможностью прикреплять файлы.",
+  "category": "other",
+  "sentiment": "neutral",
+  "key_points": [
+    "Команда состоит из четырёх человек, работающих удалённо в сфере дизайна и вёрстки.",
+    "Критические требования: интеграция с Telegram, календарь дедлайнов и возможность прикрепления файлов к задачам.",
+    "Бюджет ограничен суммой 1500 рублей в месяц на всех участников сервиса, требуется пробный период."
+  ],
+  "final_answer": "Пожалуйста, уточните название конкретного сервиса или платформы, которую вы рассматриваете. Я не могу проверить актуальные цены и условия тарифов других компаний без их названий. Если вы хотите обсудить конкретный продукт, напишите его имя, чтобы я мог сравнить ваши требования с его функционалом и ценой."
+}
+Обработано файлов: 1/20
+demo_unclear_request.txt  0.0s  queued  run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae
+demo_unclear_request.txt  0.0s  extract  running
+demo_unclear_request.txt  4.1s  generate  running
+demo_unclear_request.txt  48.4s  self_check  running
+demo_unclear_request.txt  50.4s  judge  running
+demo_unclear_request.txt  66.6s  DONE
+{
+  "summary": "Пользователь просит создать памятку для новичков, чтобы решить проблемы с потерей ссылки на расписание и поиском заданий, а также указать контакт для вопросов.",
+  "category": "other",
+  "sentiment": "neutral",
+  "key_points": [
+    "Новички теряют ссылку на расписание и часто спрашивают о заданиях.",
+    "Необходимо добавить раздел с контактом для вопросов в памятку.",
+    "Пока не определён ответственный сотрудник за ответы на вопросы пользователей."
+  ],
+  "final_answer": "Вот черновик памятки: 1. Ссылка на расписание доступна здесь [вставить ссылку]. 2. Задания публикуются по этой ссылке ежедневно. 3. Для вопросов используйте контакт [вставить контакт], пока мы уточняем ответственного. Пожалуйста, проверьте актуальность данных перед публикацией."
+}
+Обработано файлов: 2/20
+my_meeting.txt  0.0s  queued  run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5
+my_meeting.txt  0.0s  extract  running
+my_meeting.txt  10.2s  generate  running
+my_meeting.txt  75.8s  self_check  running
+my_meeting.txt  80.9s  judge  running
+my_meeting.txt  112.2s  regenerate  running
+my_meeting.txt  184.9s  self_check_retry  running
+my_meeting.txt  190.0s  judge_retry  running
+my_meeting.txt  214.2s  DONE
+{
+  "summary": "Иванов А.С. должен связаться с подрядчиком до 14 марта для уточнения сроков интеграции перед запланированным запуском модуля отчётности.",
+  "category": "meeting",
+  "sentiment": "neutral",
+  "key_points": [
+    "Текущий статус разработки составляет 70%, остаются только интеграционные тесты.",
+    "Предварительный запуск запланирован на 25 марта, финальный — на 1 апреля.",
+    "Риск задержки связан с доступом подрядчика к API, который нужно уточнить до 14 марта."
+  ],
+  "final_answer": "Иванов А.С., пожалуйста, свяжитесь с подрядчиком по API-доступу до 14 марта для уточнения сроков и минимизации рисков. Петрова Е.В., подготовьте тестовый план к 17 марта. Следующая встреча запланирована на 19 марта в 11:00. Контроль исполнения за Иваном А.С."
+}
+Обработано файлов: 3/20
+demo_support.txt  0.0s  queued  run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df
+demo_support.txt  0.1s  extract  running
+demo_support.txt  5.1s  generate  running
+demo_support.txt  55.6s  self_check  running
+demo_support.txt  59.7s  judge  running
+demo_support.txt  75.8s  DONE
+{
+  "summary": "Пользователь столкнулся с ошибкой скачивания выписки после обновления приложения.",
+  "category": "support",
+  "sentiment": "neutral",
+  "key_points": [
+    "Скачивание выписки останавливается на 70%.",
+    "Появляется ошибка «Нет соединения».",
+    "Другие приложения продолжают работать нормально."
+  ],
+  "final_answer": "Здравствуйте! После обновления приложение показывает ошибку «Нет соединения» при загрузке выписки. Поскольку другие приложения работают, проблема не в сети. Попробуйте очистить кэш приложения или переустановить его. Если это не поможет, обратитесь в техническую поддержку с описанием версии приложения и точной ошибкой."
+}
+Обработано файлов: 4/20
+feedback_suggestion.txt  0.0s  queued  run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0
+feedback_suggestion.txt  0.0s  extract  running
+feedback_suggestion.txt  13.2s  generate  running
+feedback_suggestion.txt  73.7s  self_check  running
+feedback_suggestion.txt  79.8s  judge  running
+feedback_suggestion.txt  105.1s  DONE
+{
+  "summary": "Команда из восьми человек использует продукт для работы с задачами, но сталкивается с необходимостью ручного дублирования данных из-за отсутствия статуса проверки.",
+  "category": "feedback",
+  "sentiment": "neutral",
+  "key_points": [
+    "Менеджер вручную переносит информацию в список «На согласовании», так как в системе нет статуса «ждёт проверки».",
+    "Одна и та же заявка существует одновременно в двух местах, что приводит к риску потери задачи или забвения её переноса.",
+    "Пользователь предлагает ввести промежуточный статус «на проверке» с назначением проверяющего и автоматическим возвратом исполнителю при неудаче."
+  ],
+  "final_answer": "Ваша команда работает штатно, но процесс согласования требует ручной работы. Внедрение статуса «на проверке» позволит назначить ответственного за проверку и автоматически вернуть задачу исполнителю при отказе. Это устранит дублирование данных в двух списках и снизит риск потери заявок. Мы изучим возможность добавления такого статуса в ближайших обновлениях."
+}
+Обработано файлов: 5/20
+multiple_intents.txt  0.0s  queued  run_id=75132508-5848-433d-b5bb-5c97ee28aefa
+multiple_intents.txt  0.0s  extract  running
+multiple_intents.txt  13.2s  generate  running
+multiple_intents.txt  76.9s  self_check  running
+multiple_intents.txt  81.9s  judge  running
+multiple_intents.txt  115.2s  regenerate  running
+multiple_intents.txt  201.1s  self_check_retry  running
+multiple_intents.txt  207.2s  judge_retry  running
+multiple_intents.txt  215.3s  judge_retry  failed
+Обработано файлов: 6/20
+my_support.txt  0.0s  queued  run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b
+my_support.txt  0.0s  extract  running
+my_support.txt  10.1s  generate  running
+my_support.txt  79.8s  self_check  running
+my_support.txt  84.9s  judge  running
+my_support.txt  119.2s  regenerate  running
+my_support.txt  203.0s  self_check_retry  running
+my_support.txt  208.1s  judge_retry  running
+my_support.txt  239.4s  judge_retry  failed
+Обработано файлов: 7/20
+sales_business.txt  0.0s  queued  run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c
+sales_business.txt  0.2s  extract  running
+sales_business.txt  12.3s  generate  running
+sales_business.txt  71.9s  self_check  running
+sales_business.txt  77.0s  judge  running
+sales_business.txt  104.3s  regenerate  running
+sales_business.txt  179.1s  self_check_retry  running
+sales_business.txt  184.1s  judge_retry  running
+sales_business.txt  214.4s  judge_retry  failed
+Обработано файлов: 8/20
+english_request.txt  0.0s  queued  run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca
+english_request.txt  0.0s  extract  running
+english_request.txt  6.1s  generate  running
+english_request.txt  46.5s  self_check  running
+english_request.txt  49.5s  judge  running
+english_request.txt  63.7s  DONE
+{
+  "summary": "The user submitted a visitor pass request for June 9 and is concerned because the portal status is blank.",
+  "category": "support",
+  "sentiment": "negative",
+  "key_points": [
+    "The user requested a visitor pass specifically for June 9.",
+    "The current status of the request on the portal is displayed as blank.",
+    "The user needs confirmation of approval or a list of reviewers by June 5."
+  ],
+  "final_answer": "Please check your email inbox and spam folder for an automated notification regarding your visitor pass request. If no email was received, contact the HR department directly before June 5 to identify who can review your application. Once approved, the pickup location will be provided in the confirmation email."
+}
+Обработано файлов: 9/20
+mixed_language.txt  0.0s  queued  run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e
+mixed_language.txt  0.1s  extract  running
+mixed_language.txt  6.1s  generate  running
+mixed_language.txt  57.6s  self_check  running
+mixed_language.txt  61.7s  judge  running
+mixed_language.txt  78.9s  DONE
+{
+  "summary": "Пользователь просит написать краткий апдейт команде о падении двух из пяти smoke tests на staging после деплоя с ошибкой Gateway Timeout.",
+  "category": "support",
+  "sentiment": "neutral",
+  "key_points": [
+    "Два из пяти smoke tests упали с ошибкой «Gateway Timeout».",
+    "Повторный запуск тестов дал тот же результат.",
+    "Возможно, причина в настройках proxy, но подтверждения нет."
+  ],
+  "final_answer": "Коллеги, после деплоя на staging два из пяти smoke tests упали с ошибкой «Gateway Timeout». Повторный запуск подтвердил воспроизводимость проблемы. Возможная причина — настройки proxy, однако точного подтверждения пока нет. Прошу проверить логи прокси и конфигурацию сети. Жду обратной связи по результатам диагностики."
+}
+Обработано файлов: 10/20
+one_fact.txt  0.0s  queued  run_id=056351be-5502-4815-a983-16beb3faf118
+one_fact.txt  0.0s  extract  running
+one_fact.txt  5.1s  generate  running
+one_fact.txt  46.5s  self_check  running
+one_fact.txt  48.5s  DONE
+{
+  "summary": "Читальный зал библиотеки закроется 22 декабря, но возврат книг возможен через автомат у главного входа.",
+  "category": "other",
+  "sentiment": "negative",
+  "key_points": [
+    "Читальный зал будет закрыт 22 декабря.",
+    "Возврат книг можно осуществить через автомат у главного входа.",
+    "Срок возврата продлится до 25 декабря для книг, которые нужно было сдать 22 декабря."
+  ],
+  "final_answer": "Посетите автомат у главного входа для возврата книг 22 декабря. Если вы планировали сдавать книги в читальный зал именно в этот день, система автоматически продлит срок возврата до 25 декабря. Убедитесь, что используете автомат, так как здание будет закрыто."
+}
+Обработано файлов: 11/20
+general_education.txt  0.0s  queued  run_id=b5a52091-0efc-4733-a2f8-796b0682a423
+general_education.txt  0.0s  extract  running
+general_education.txt  9.2s  generate  running
+general_education.txt  69.7s  regenerate  running
+general_education.txt  141.4s  self_check_retry  running
+general_education.txt  145.5s  judge_retry  running
+general_education.txt  167.7s  DONE
+{
+  "summary": "Пользователь с базовыми знаниями просит объяснить разницу между инфляцией спроса и издержек на примере продуктов или бензина.",
+  "category": "general_question",
+  "sentiment": "neutral",
+  "key_points": [
+    "Инфляция спроса возникает, когда спрос превышает предложение товаров, часто из-за роста покупательной способности.",
+    "Инфляция издержек происходит при удорожании ресурсов производства, таких как сырьё или топливо для заводов.",
+    "В первом случае цены растут из-за активности покупателей, во втором — из-за проблем производителей с затратами."
+  ],
+  "final_answer": "Инфляция спроса: все бегут покупать бензин, его не хватает, цены растут. Инфляция издержек: подорожало сырьё или топливо для заводов, производители повышают цены. В первом виноваты активные покупатели, во втором — рост затрат производителей. Это поможет анализировать новости."
+}
+Обработано файлов: 12/20
+complaint_refund.txt  0.0s  queued  run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be
+complaint_refund.txt  0.0s  extract  running
+complaint_refund.txt  13.2s  generate  running
+complaint_refund.txt  84.9s  regenerate  running
+complaint_refund.txt  178.9s  revalidate  failed
+Обработано файлов: 13/20
+general_personal.txt  0.0s  queued  run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2
+general_personal.txt  0.0s  extract  running
+general_personal.txt  12.2s  generate  running
+general_personal.txt  85.9s  regenerate  running
+general_personal.txt  178.9s  revalidate  failed
+Обработано файлов: 14/20
+conflicting_dates.txt  0.0s  queued  run_id=f91fbd14-5409-455f-86c4-55fe393eab46
+conflicting_dates.txt  0.0s  extract  running
+conflicting_dates.txt  8.2s  generate  running
+conflicting_dates.txt  84.2s  self_check  running
+conflicting_dates.txt  90.3s  judge  running
+conflicting_dates.txt  112.6s  DONE
+{
+  "summary": "Пользователь просит составить сообщение руководителю проекта для уточнения точного срока согласования сметы из-за расхождения в датах.",
+  "category": "meeting",
+  "sentiment": "neutral",
+  "key_points": [
+    "В протоколе встречи указан срок согласования сметы до 14 мая.",
+    "В карточке задачи указан срок 16 мая.",
+    "Неизвестно, какой документ был обновлён последним и является актуальным."
+  ],
+  "final_answer": "Здравствуйте. В протоколе встречи указано согласование сметы до 14 мая, а в карточке задачи — 16 мая. Неясно, какая информация актуальна. Подскажите, пожалуйста, какой срок верный?"
+}
+Обработано файлов: 15/20
+my_unclear.txt  0.0s  queued  run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3
+my_unclear.txt  0.0s  extract  running
+my_unclear.txt  14.2s  generate  running
+my_unclear.txt  111.5s  regenerate  running
+my_unclear.txt  215.7s  self_check_retry  running
+my_unclear.txt  220.8s  judge_retry  running
+my_unclear.txt  250.2s  DONE
+{
+  "summary": "Пользователь столкнулся с ошибкой интерфейса: кнопка нажимается, но действие не выполняется или работает некорректно. Проблема возникла сегодня, вчера работало нормально.",
+  "category": "support",
+  "sentiment": "neutral",
+  "key_points": [
+    "Симптом появился внезапно сегодня, вчера всё функционировало корректно.",
+    "Кнопка реагирует на нажатие, но ожидаемый результат отсутствует.",
+    "Пользователь уже перезагружал систему и пробовал другой браузер без успеха."
+  ],
+  "final_answer": "Здравствуйте! Проблема возникла сегодня после того, как вчера всё работало нормально. Вы уже перезагрузили систему и попробовали другой браузер, но ошибка сохраняется. Попробуйте очистить кэш браузера и обновить страницу. Если проблема не исчезнет, откройте консоль разработчика (F12), скопируйте текст ошибки и отправьте его нам для анализа."
+}
+Обработано файлов: 16/20
+feedback_mixed.txt  0.0s  queued  run_id=49a43617-c608-4226-b214-fa7e8f982492
+feedback_mixed.txt  0.0s  extract  running
+feedback_mixed.txt  21.4s  generate  running
+feedback_mixed.txt  115.6s  self_check  running
+feedback_mixed.txt  123.7s  judge  running
+feedback_mixed.txt  169.3s  regenerate  running
+feedback_mixed.txt  297.1s  self_check_retry  running
+feedback_mixed.txt  304.2s  judge_retry  running
+feedback_mixed.txt  344.7s  judge_retry  failed
+Обработано файлов: 17/20
+feedback_positive.txt  0.0s  queued  run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883
+feedback_positive.txt  0.0s  extract  running
+feedback_positive.txt  17.3s  generate  running
+feedback_positive.txt  106.5s  self_check  running
+feedback_positive.txt  112.6s  judge  running
+feedback_positive.txt  146.0s  DONE
+{
+  "summary": "Клиент использует продукт полгода для отдела из шести человек, чтобы устранить потерю заявок между почтой и мессенджерами.",
+  "category": "feedback",
+  "sentiment": "positive",
+  "key_points": [
+    "За март и апрель закрыто 214 заявок без потери, в отличие от предыдущих 5–7 зависших обращений в месяц.",
+    "Система автоматически подсвечивает просрочку, что позволяет не задерживать задачи более трёх дней.",
+    "Интерфейс прост и интуитивно понятен, поэтому коллеги без опыта разобрались с программой за один вечер."
+  ],
+  "final_answer": "Ваш отзыв подтверждает эффективность решения: прозрачность сроков и ответственность действительно закрыли главную боль. Конкретные улучшения — отсутствие потерь заявок и упрощение работы для новичков. Если нужно подготовить черновик официального письма с благодарностью или рекомендации по дальнейшему использованию функций, дайте знать."
+}
+Обработано файлов: 18/20
+complaint_emotional.txt  0.0s  queued  run_id=fb075e07-3862-483d-8b96-8def856795ba
+complaint_emotional.txt  0.0s  extract  running
+complaint_emotional.txt  17.2s  generate  running
+complaint_emotional.txt  77.9s  self_check  running
+complaint_emotional.txt  83.0s  judge  running
+complaint_emotional.txt  110.2s  regenerate  running
+complaint_emotional.txt  181.9s  self_check_retry  running
+complaint_emotional.txt  186.9s  judge_retry  running
+complaint_emotional.txt  216.2s  judge_retry  failed
+Обработано файлов: 19/20
+demo_meeting.txt  0.0s  queued  run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff
+demo_meeting.txt  0.0s  extract  running
+demo_meeting.txt  5.1s  generate  running
+demo_meeting.txt  56.6s  self_check  running
+demo_meeting.txt  59.7s  judge  running
+demo_meeting.txt  86.9s  regenerate  running
+demo_meeting.txt  157.6s  self_check_retry  running
+demo_meeting.txt  162.6s  judge_retry  running
+demo_meeting.txt  178.8s  DONE
+{
+  "summary": "На встрече договорились о выпуске тестовой версии формы заявки 18 декабря, проверке Ирой полей к 16 декабря и сборе Павлом отзывов после релиза.",
+  "category": "meeting",
+  "sentiment": "neutral",
+  "key_points": [
+    "Ира должна проверить поля и тексты ошибок до 16 декабря.",
+    "Тестовая версия формы заявки будет выпущена 18 декабря.",
+    "Павел соберёт отзывы пяти коллег после релиза и принесёт их на следующую встречу."
+  ],
+  "final_answer": "Коллеги, напоминаю о договорённостях. Ира, пожалуйста, проверь поля и тексты ошибок до 16 декабря. Тестовую версию формы заявки мы планируем выпустить 18 декабря. Павел, после релиза собери отзывы пяти коллег и принеси их на следующую встречу."
+}
+Обработано файлов: 20/20
+selected=20  submitted=20  succeeded=13  failed=7  unfinished=0  duration=3210.0s

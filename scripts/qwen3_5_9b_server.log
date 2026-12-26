@@ -1,0 +1,473 @@
+INFO event=run_queued run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 status=queued
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=extract
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=extract duration_ms=8549.255 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=classify
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=classify duration_ms=0.199 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=build
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=build duration_ms=0.086 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=generate
+INFO event=api_attempt run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=741 completion_tokens=219
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=generate generation_number=1 duration_ms=60348.199 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=validate
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=validate generation_number=1 duration_ms=0.139 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=self_check
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=self_check generation_number=1 duration_ms=3716.735 outcome=success route=low_nli min_entailment=0.14423882961273193 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=judge
+INFO event=api_attempt run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=927 completion_tokens=10
+INFO event=node run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 node=judge generation_number=1 judge_attempt=1 duration_ms=40499.168 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=c58624bb-8d1c-4a0d-9dae-04d04c152c43 status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae status=queued
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=extract
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=extract duration_ms=3729.657 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=classify
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=classify duration_ms=0.356 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=build
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=build duration_ms=0.158 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=generate
+INFO event=api_attempt run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=604 completion_tokens=184
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=generate generation_number=1 duration_ms=43679.769 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=validate
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=validate generation_number=1 duration_ms=0.2 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=self_check
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=self_check generation_number=1 duration_ms=2520.866 outcome=success route=low_nli min_entailment=0.9569379687309265 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=judge
+INFO event=api_attempt run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=757 completion_tokens=10
+INFO event=node run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae node=judge generation_number=1 judge_attempt=1 duration_ms=16581.399 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=10a3555c-df81-42a6-afbc-e25bc850f1ae status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 status=queued
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=extract
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=extract duration_ms=9763.319 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=classify
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=classify duration_ms=0.166 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=build
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=build duration_ms=0.376 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=generate
+INFO event=api_attempt run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=974 completion_tokens=189
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=generate generation_number=1 duration_ms=65978.544 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=validate
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=validate generation_number=1 duration_ms=0.161 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=self_check
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=self_check generation_number=1 duration_ms=4358.013 outcome=success route=low_nli min_entailment=0.5390274524688721 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge
+INFO event=api_attempt run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=909 completion_tokens=52
+WARNING event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge generation_number=1 judge_attempt=1 duration_ms=31226.195 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=route_recovery
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=route_recovery generation_number=1 duration_ms=0.013 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=build_fallback
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=build_fallback generation_number=2 duration_ms=0.458 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=regenerate
+INFO event=api_attempt run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1353 completion_tokens=194
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=regenerate generation_number=2 duration_ms=73160.944 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=revalidate
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=revalidate generation_number=2 duration_ms=0.145 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=self_check_retry
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=self_check_retry generation_number=2 duration_ms=5318.688 outcome=success route=forced_judge min_entailment=0.8609758019447327 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge_retry
+INFO event=api_attempt run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=914 completion_tokens=10
+INFO event=node run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 node=judge_retry generation_number=2 judge_attempt=1 duration_ms=24006.27 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=e27b167d-eff0-42ed-b302-e4b9a4ed2ee5 status=succeeded public_status=DONE stop_reason=completed last_node=judge_retry generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df status=queued
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=extract
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=extract duration_ms=5077.817 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=classify
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=classify duration_ms=0.175 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=build
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=build duration_ms=0.332 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=generate
+INFO event=api_attempt run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=822 completion_tokens=130
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=generate generation_number=1 duration_ms=50508.737 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=validate
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=validate generation_number=1 duration_ms=0.34 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=self_check
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=self_check generation_number=1 duration_ms=3254.655 outcome=success route=low_nli min_entailment=0.10494675487279892 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=judge
+INFO event=api_attempt run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=721 completion_tokens=10
+INFO event=node run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df node=judge generation_number=1 judge_attempt=1 duration_ms=15991.198 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=b5a3ccd8-21e3-456e-ad9d-b0a9884c97df status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 status=queued
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=extract
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=extract duration_ms=12582.988 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=classify
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=classify duration_ms=0.221 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=build
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=build duration_ms=0.097 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=generate
+INFO event=api_attempt run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=748 completion_tokens=232
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=generate generation_number=1 duration_ms=60978.717 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=validate
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=validate generation_number=1 duration_ms=0.159 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=self_check
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=self_check generation_number=1 duration_ms=5903.114 outcome=success route=low_nli min_entailment=0.9054401516914368 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=judge
+INFO event=api_attempt run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=945 completion_tokens=10
+INFO event=node run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 node=judge generation_number=1 judge_attempt=1 duration_ms=25062.193 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=5c24e106-f93f-4f1b-b1e0-db87e23c62e0 status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=75132508-5848-433d-b5bb-5c97ee28aefa status=queued
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=extract
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=extract duration_ms=13163.457 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=classify
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=classify duration_ms=0.265 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=build
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=build duration_ms=0.233 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=generate
+INFO event=api_attempt run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=732 completion_tokens=236
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=generate generation_number=1 duration_ms=63407.47 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=validate
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=validate generation_number=1 duration_ms=0.144 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=self_check
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=self_check generation_number=1 duration_ms=5247.586 outcome=success route=low_nli min_entailment=0.44737738370895386 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge
+INFO event=api_attempt run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=935 completion_tokens=47
+WARNING event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge generation_number=1 judge_attempt=1 duration_ms=32395.914 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=route_recovery
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=route_recovery generation_number=1 duration_ms=0.01 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=build_fallback
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=build_fallback generation_number=2 duration_ms=0.39 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=regenerate
+INFO event=api_attempt run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1154 completion_tokens=236
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=regenerate generation_number=2 duration_ms=85830.783 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=revalidate
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=revalidate generation_number=2 duration_ms=0.386 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=self_check_retry
+INFO event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=self_check_retry generation_number=2 duration_ms=6273.739 outcome=success route=forced_judge min_entailment=0.44737738370895386 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge_retry
+INFO event=api_attempt run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=935 completion_tokens=47
+ERROR event=node run_id=75132508-5848-433d-b5bb-5c97ee28aefa node=judge_retry generation_number=2 judge_attempt=1 duration_ms=8909.942 outcome=failed stage=operation error_type=ValueError error_kind=judge_rejected verdict=FAIL transition_reason=error next_node=none
+ERROR event=run_finished run_id=75132508-5848-433d-b5bb-5c97ee28aefa status=failed public_status=PENDING stop_reason=error last_node=judge_retry failure_reason=judge_rejected generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b status=queued
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=extract
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=extract duration_ms=9974.106 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=classify
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=classify duration_ms=0.239 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=build
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=build duration_ms=0.103 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=generate
+INFO event=api_attempt run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=938 completion_tokens=194
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=generate generation_number=1 duration_ms=68975.852 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=validate
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=validate generation_number=1 duration_ms=0.317 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=self_check
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=self_check generation_number=1 duration_ms=4940.722 outcome=success route=low_nli min_entailment=0.9673795700073242 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge
+INFO event=api_attempt run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=902 completion_tokens=78
+WARNING event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge generation_number=1 judge_attempt=1 duration_ms=35135.878 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=route_recovery
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=route_recovery generation_number=1 duration_ms=0.014 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=build_fallback
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=build_fallback generation_number=2 duration_ms=0.478 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=regenerate
+INFO event=api_attempt run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1350 completion_tokens=215
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=regenerate generation_number=2 duration_ms=83042.903 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=revalidate
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=revalidate generation_number=2 duration_ms=0.26 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=self_check_retry
+INFO event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=self_check_retry generation_number=2 duration_ms=5518.494 outcome=success route=forced_judge min_entailment=0.902915894985199 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge_retry
+INFO event=api_attempt run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=921 completion_tokens=51
+ERROR event=node run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b node=judge_retry generation_number=2 judge_attempt=1 duration_ms=31368.038 outcome=failed stage=operation error_type=ValueError error_kind=judge_rejected verdict=FAIL transition_reason=error next_node=none
+ERROR event=run_finished run_id=6fd2d5d2-81fe-4bf0-a0da-71facce60d1b status=failed public_status=PENDING stop_reason=error last_node=judge_retry failure_reason=judge_rejected generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c status=queued
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=extract
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=extract duration_ms=11829.401 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=classify
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=classify duration_ms=0.165 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=build
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=build duration_ms=0.167 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=generate
+INFO event=api_attempt run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=742 completion_tokens=220
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=generate generation_number=1 duration_ms=59281.304 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=validate
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=validate generation_number=1 duration_ms=0.415 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=self_check
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=self_check generation_number=1 duration_ms=5672.613 outcome=success route=low_nli min_entailment=0.012008057907223701 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge
+INFO event=api_attempt run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=932 completion_tokens=28
+WARNING event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge generation_number=1 judge_attempt=1 duration_ms=27320.176 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=route_recovery
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=route_recovery generation_number=1 duration_ms=0.016 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=build_fallback
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=build_fallback generation_number=2 duration_ms=0.52 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=regenerate
+INFO event=api_attempt run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1129 completion_tokens=212
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=regenerate generation_number=2 duration_ms=74072.726 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=revalidate
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=revalidate generation_number=2 duration_ms=0.177 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=self_check_retry
+INFO event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=self_check_retry generation_number=2 duration_ms=5632.198 outcome=success route=forced_judge min_entailment=0.8621532320976257 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge_retry
+INFO event=api_attempt run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=924 completion_tokens=28
+ERROR event=node run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c node=judge_retry generation_number=2 judge_attempt=1 duration_ms=29991.126 outcome=failed stage=operation error_type=ValueError error_kind=judge_rejected verdict=FAIL transition_reason=error next_node=none
+ERROR event=run_finished run_id=67f4ceb8-2667-4e33-9a04-0fce3d6a997c status=failed public_status=PENDING stop_reason=error last_node=judge_retry failure_reason=judge_rejected generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca status=queued
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=extract
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=extract duration_ms=5984.434 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=classify
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=classify duration_ms=0.39 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=build
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=build duration_ms=0.118 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=generate
+INFO event=api_attempt run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=628 completion_tokens=145
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=generate generation_number=1 duration_ms=40092.968 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=validate
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=validate generation_number=1 duration_ms=0.128 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=self_check
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=self_check generation_number=1 duration_ms=3244.92 outcome=success route=low_nli min_entailment=0.8937186598777771 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=judge
+INFO event=api_attempt run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=726 completion_tokens=10
+INFO event=node run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca node=judge generation_number=1 judge_attempt=1 duration_ms=13913.256 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=06e5a320-dacd-4faf-8e14-a5aef3e4e2ca status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e status=queued
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=extract
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=extract duration_ms=5962.03 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=classify
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=classify duration_ms=0.163 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=build
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=build duration_ms=0.116 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=generate
+INFO event=api_attempt run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=831 completion_tokens=160
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=generate generation_number=1 duration_ms=51205.695 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=validate
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=validate generation_number=1 duration_ms=0.135 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=self_check
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=self_check generation_number=1 duration_ms=4011.358 outcome=success route=low_nli min_entailment=0.9554414749145508 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=judge
+INFO event=api_attempt run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=760 completion_tokens=10
+INFO event=node run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e node=judge generation_number=1 judge_attempt=1 duration_ms=17316.034 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=a84df7aa-8b4e-4af5-9171-6d8c5577bc5e status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=056351be-5502-4815-a983-16beb3faf118 status=queued
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=extract
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=extract duration_ms=4370.447 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=classify
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=classify duration_ms=0.322 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=build
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=build duration_ms=0.102 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=generate
+INFO event=api_attempt run_id=056351be-5502-4815-a983-16beb3faf118 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=603 completion_tokens=164
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=generate generation_number=1 duration_ms=41303.27 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=validate
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=validate generation_number=1 duration_ms=0.233 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=056351be-5502-4815-a983-16beb3faf118 node=self_check
+INFO event=node run_id=056351be-5502-4815-a983-16beb3faf118 node=self_check generation_number=1 duration_ms=2723.814 outcome=success route=nli_pass min_entailment=0.9925462603569031 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=056351be-5502-4815-a983-16beb3faf118 status=succeeded public_status=DONE stop_reason=completed last_node=self_check generations=1 generator_calls=1 judge_calls=0
+INFO event=run_queued run_id=b5a52091-0efc-4733-a2f8-796b0682a423 status=queued
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=extract
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=extract duration_ms=8992.792 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=classify
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=classify duration_ms=0.224 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=build
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=build duration_ms=0.351 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=generate
+INFO event=api_attempt run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=691 completion_tokens=258
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=generate generation_number=1 duration_ms=60555.038 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=validate
+WARNING event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=validate generation_number=1 duration_ms=0.14 outcome=correction error_kind=generator_format reason=word_limit field=helpful_response limit=60 actual=68 transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=build_fallback
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=build_fallback generation_number=2 duration_ms=0.648 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=regenerate
+INFO event=api_attempt run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1126 completion_tokens=200
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=regenerate generation_number=2 duration_ms=71312.693 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=revalidate
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=revalidate generation_number=2 duration_ms=0.171 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=self_check_retry
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=self_check_retry generation_number=2 duration_ms=4295.166 outcome=success route=low_nli min_entailment=0.04598439484834671 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=judge_retry
+INFO event=api_attempt run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=879 completion_tokens=10
+INFO event=node run_id=b5a52091-0efc-4733-a2f8-796b0682a423 node=judge_retry generation_number=2 judge_attempt=1 duration_ms=22095.603 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=b5a52091-0efc-4733-a2f8-796b0682a423 status=succeeded public_status=DONE stop_reason=completed last_node=judge_retry generations=2 generator_calls=2 judge_calls=1
+INFO event=run_queued run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be status=queued
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=extract
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=extract duration_ms=12995.951 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=classify
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=classify duration_ms=0.217 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=build
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=build duration_ms=0.17 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=generate
+INFO event=api_attempt run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=815 completion_tokens=290
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=generate generation_number=1 duration_ms=71638.171 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=validate
+WARNING event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=validate generation_number=1 duration_ms=0.214 outcome=correction error_kind=generator_format reason=word_limit field=helpful_response limit=60 actual=73 transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=build_fallback
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=build_fallback generation_number=2 duration_ms=0.436 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=regenerate
+INFO event=api_attempt run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1282 completion_tokens=290
+INFO event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=regenerate generation_number=2 duration_ms=93510.103 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=revalidate
+ERROR event=node run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be node=revalidate generation_number=2 duration_ms=0.165 outcome=failed stage=operation error_type=ModelResponseError error_kind=generator_format reason=word_limit field=helpful_response limit=60 actual=73 transition_reason=error next_node=none
+ERROR event=run_finished run_id=5068ec16-e840-43ea-aeaf-7a07da84f0be status=failed public_status=PENDING stop_reason=error last_node=revalidate failure_reason=generator_format generations=2 generator_calls=2 judge_calls=0
+INFO event=run_queued run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 status=queued
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=extract
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=extract duration_ms=11807.481 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=classify
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=classify duration_ms=0.161 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=build
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=build duration_ms=0.109 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=generate
+INFO event=api_attempt run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=771 completion_tokens=290
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=generate generation_number=1 duration_ms=73555.515 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=validate
+WARNING event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=validate generation_number=1 duration_ms=0.15 outcome=correction error_kind=generator_format reason=word_limit field=key_points.1 limit=20 actual=21 transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=build_fallback
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=build_fallback generation_number=2 duration_ms=0.383 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=regenerate
+INFO event=api_attempt run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1210 completion_tokens=290
+INFO event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=regenerate generation_number=2 duration_ms=92527.307 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=revalidate
+ERROR event=node run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 node=revalidate generation_number=2 duration_ms=0.129 outcome=failed stage=operation error_type=ModelResponseError error_kind=generator_format reason=word_limit field=key_points.1 limit=20 actual=21 transition_reason=error next_node=none
+ERROR event=run_finished run_id=a1592a41-a6b0-4f42-877b-a4807fa1b5d2 status=failed public_status=PENDING stop_reason=error last_node=revalidate failure_reason=generator_format generations=2 generator_calls=2 judge_calls=0
+INFO event=run_queued run_id=f91fbd14-5409-455f-86c4-55fe393eab46 status=queued
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=extract
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=extract duration_ms=7180.198 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=classify
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=classify duration_ms=0.292 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=build
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=build duration_ms=0.11 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=generate
+INFO event=api_attempt run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=848 completion_tokens=144
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=generate generation_number=1 duration_ms=76310.06 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=validate
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=validate generation_number=1 duration_ms=0.34 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=self_check
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=self_check generation_number=1 duration_ms=6151.773 outcome=success route=low_nli min_entailment=0.7784329652786255 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=judge
+INFO event=api_attempt run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=740 completion_tokens=10
+INFO event=node run_id=f91fbd14-5409-455f-86c4-55fe393eab46 node=judge generation_number=1 judge_attempt=1 duration_ms=21914.019 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=f91fbd14-5409-455f-86c4-55fe393eab46 status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 status=queued
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=extract
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=extract duration_ms=14183.703 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=classify
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=classify duration_ms=0.256 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=build
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=build duration_ms=0.14 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=generate
+INFO event=api_attempt run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=895 completion_tokens=208
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=generate generation_number=1 duration_ms=96437.948 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=validate
+WARNING event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=validate generation_number=1 duration_ms=0.23 outcome=correction error_kind=generator_format reason=word_limit field=helpful_response limit=60 actual=66 transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=build_fallback
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=build_fallback generation_number=2 duration_ms=0.327 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=regenerate
+INFO event=api_attempt run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1279 completion_tokens=183
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=regenerate generation_number=2 duration_ms=104739.538 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=revalidate
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=revalidate generation_number=2 duration_ms=0.222 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=self_check_retry
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=self_check_retry generation_number=2 duration_ms=4971.243 outcome=success route=low_nli min_entailment=0.5491031408309937 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=judge_retry
+INFO event=api_attempt run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=845 completion_tokens=10
+INFO event=node run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 node=judge_retry generation_number=2 judge_attempt=1 duration_ms=29682.959 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=51beca3a-6f6a-4ecc-95f5-b32bd4965cb3 status=succeeded public_status=DONE stop_reason=completed last_node=judge_retry generations=2 generator_calls=2 judge_calls=1
+INFO event=run_queued run_id=49a43617-c608-4226-b214-fa7e8f982492 status=queued
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=extract
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=extract duration_ms=20588.31 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=classify
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=classify duration_ms=0.34 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=build
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=build duration_ms=0.139 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=generate
+INFO event=api_attempt run_id=49a43617-c608-4226-b214-fa7e8f982492 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=749 completion_tokens=246
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=generate generation_number=1 duration_ms=94551.717 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=validate
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=validate generation_number=1 duration_ms=0.337 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=self_check
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=self_check generation_number=1 duration_ms=7636.231 outcome=success route=low_nli min_entailment=0.5734126567840576 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge
+INFO event=api_attempt run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=960 completion_tokens=34
+WARNING event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge generation_number=1 judge_attempt=1 duration_ms=46078.617 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=route_recovery
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=route_recovery generation_number=1 duration_ms=0.014 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=build_fallback
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=build_fallback generation_number=2 duration_ms=0.711 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=regenerate
+INFO event=api_attempt run_id=49a43617-c608-4226-b214-fa7e8f982492 node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1168 completion_tokens=246
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=regenerate generation_number=2 duration_ms=127627.251 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=revalidate
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=revalidate generation_number=2 duration_ms=0.383 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=self_check_retry
+INFO event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=self_check_retry generation_number=2 duration_ms=7610.754 outcome=success route=forced_judge min_entailment=0.5734126567840576 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge_retry
+INFO event=api_attempt run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=960 completion_tokens=34
+ERROR event=node run_id=49a43617-c608-4226-b214-fa7e8f982492 node=judge_retry generation_number=2 judge_attempt=1 duration_ms=39745.615 outcome=failed stage=operation error_type=ValueError error_kind=judge_rejected verdict=FAIL transition_reason=error next_node=none
+ERROR event=run_finished run_id=49a43617-c608-4226-b214-fa7e8f982492 status=failed public_status=PENDING stop_reason=error last_node=judge_retry failure_reason=judge_rejected generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 status=queued
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=extract
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=extract duration_ms=16981.614 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=classify
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=classify duration_ms=0.534 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=build
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=build duration_ms=0.152 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=generate
+INFO event=api_attempt run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=780 completion_tokens=208
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=generate generation_number=1 duration_ms=88814.609 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=validate
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=validate generation_number=1 duration_ms=0.193 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=self_check
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=self_check generation_number=1 duration_ms=6673.091 outcome=success route=low_nli min_entailment=0.5158298015594482 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=judge
+INFO event=api_attempt run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=944 completion_tokens=10
+INFO event=node run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 node=judge generation_number=1 judge_attempt=1 duration_ms=32644.212 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=1fde7e8e-4cc7-4fe8-acd0-07f8ab6d7883 status=succeeded public_status=DONE stop_reason=completed last_node=judge generations=1 generator_calls=1 judge_calls=1
+INFO event=run_queued run_id=fb075e07-3862-483d-8b96-8def856795ba status=queued
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=extract
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=extract duration_ms=16641.56 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=classify
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=classify duration_ms=0.446 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=build
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=build duration_ms=0.17 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=generate
+INFO event=api_attempt run_id=fb075e07-3862-483d-8b96-8def856795ba node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=757 completion_tokens=184
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=generate generation_number=1 duration_ms=60801.43 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=validate
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=validate generation_number=1 duration_ms=0.197 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=self_check
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=self_check generation_number=1 duration_ms=5326.849 outcome=success route=low_nli min_entailment=0.17212584614753723 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge
+INFO event=api_attempt run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=899 completion_tokens=44
+WARNING event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge generation_number=1 judge_attempt=1 duration_ms=27292.785 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=route_recovery
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=route_recovery generation_number=1 duration_ms=0.009 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=build_fallback
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=build_fallback generation_number=2 duration_ms=0.313 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=regenerate
+INFO event=api_attempt run_id=fb075e07-3862-483d-8b96-8def856795ba node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1123 completion_tokens=204
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=regenerate generation_number=2 duration_ms=70845.709 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=revalidate
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=revalidate generation_number=2 duration_ms=0.199 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=self_check_retry
+INFO event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=self_check_retry generation_number=2 duration_ms=5596.761 outcome=success route=forced_judge min_entailment=0.16998052597045898 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge_retry
+INFO event=api_attempt run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=919 completion_tokens=53
+ERROR event=node run_id=fb075e07-3862-483d-8b96-8def856795ba node=judge_retry generation_number=2 judge_attempt=1 duration_ms=29151.535 outcome=failed stage=operation error_type=ValueError error_kind=judge_rejected verdict=FAIL transition_reason=error next_node=none
+ERROR event=run_finished run_id=fb075e07-3862-483d-8b96-8def856795ba status=failed public_status=PENDING stop_reason=error last_node=judge_retry failure_reason=judge_rejected generations=2 generator_calls=2 judge_calls=2
+INFO event=run_queued run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff status=queued
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=extract
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=extract duration_ms=4404.0 outcome=success transition_reason=fixed_edge next_node=classify
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=classify
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=classify duration_ms=0.178 outcome=success transition_reason=fixed_edge next_node=build
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=build
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=build duration_ms=1.509 outcome=success transition_reason=fixed_edge next_node=generate
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=generate
+INFO event=api_attempt run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=generate generation_number=1 role=generator attempt=1 status=success prompt_tokens=854 completion_tokens=165
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=generate generation_number=1 duration_ms=51397.394 outcome=success transition_reason=conditional_edge next_node=validate
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=validate
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=validate generation_number=1 duration_ms=0.299 outcome=success transition_reason=conditional_edge next_node=self_check
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=self_check
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=self_check generation_number=1 duration_ms=3719.244 outcome=success route=low_nli min_entailment=0.9381793737411499 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge
+INFO event=api_attempt run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge generation_number=1 role=judge attempt=1 status=success prompt_tokens=767 completion_tokens=60
+WARNING event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge generation_number=1 judge_attempt=1 duration_ms=26877.125 outcome=correction error_kind=judge_rejected verdict=FAIL transition_reason=conditional_edge next_node=route_recovery
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=route_recovery
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=route_recovery generation_number=1 duration_ms=0.01 outcome=success route=correct_text transition_reason=conditional_edge next_node=build_fallback
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=build_fallback
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=build_fallback generation_number=2 duration_ms=0.63 outcome=success transition_reason=fixed_edge next_node=regenerate
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=regenerate
+INFO event=api_attempt run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=regenerate generation_number=2 role=generator attempt=1 status=success prompt_tokens=1217 completion_tokens=173
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=regenerate generation_number=2 duration_ms=70614.693 outcome=success transition_reason=fixed_edge next_node=revalidate
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=revalidate
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=revalidate generation_number=2 duration_ms=0.168 outcome=success transition_reason=fixed_edge next_node=self_check_retry
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=self_check_retry
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=self_check_retry generation_number=2 duration_ms=4707.133 outcome=success route=forced_judge min_entailment=0.9429913759231567 threshold=0.9696914553642273 transition_reason=conditional_edge next_node=judge_retry
+INFO event=node_started run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge_retry
+INFO event=api_attempt run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge_retry generation_number=2 role=judge attempt=1 status=success prompt_tokens=775 completion_tokens=10
+INFO event=node run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff node=judge_retry generation_number=2 judge_attempt=1 duration_ms=16230.889 outcome=success verdict=PASS transition_reason=conditional_edge next_node=END
+INFO event=run_finished run_id=7bd1a139-6af7-49cd-98cb-473c3e336aff status=succeeded public_status=DONE stop_reason=completed last_node=judge_retry generations=2 generator_calls=2 judge_calls=2
