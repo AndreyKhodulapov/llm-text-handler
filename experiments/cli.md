@@ -32,7 +32,7 @@ HF_HUB_OFFLINE=1 python -c 'from app.models.classifier import DocumentClassifier
 
 ## Локальный граф
 
-Запусти Ollama и при необходимости скачай модель командой `ollama pull qwen3:4b`. В корне проекта выполни `cp -n .env.example .env`. Для запуска с хоста и настройками Docker из шаблона после загрузки классификатора выполни
+Запусти Ollama и при необходимости скачай модель командой `ollama pull qwen3.5:9b`. В корне проекта выполни `cp -n .env.example .env`. Для запуска с хоста и настройками Docker из шаблона после загрузки классификатора выполни
 
 ```sh
 HF_HUB_OFFLINE=1 LLM_BASE_URL=http://127.0.0.1:11434/v1 JUDGE_BASE_URL=http://127.0.0.1:11434/v1 \
@@ -44,24 +44,14 @@ HF_HUB_OFFLINE=1 LLM_BASE_URL=http://127.0.0.1:11434/v1 JUDGE_BASE_URL=http://12
 ```dotenv
 LLM_API_KEY=ollama
 LLM_BASE_URL=http://127.0.0.1:11434/v1
-LLM_MODEL=qwen3:4b
+LLM_MODEL=qwen3.5:9b
 LLM_REASONING_EFFORT=none
 LLM_TEMPERATURE=0
 LLM_SEED=42
 LLM_MAX_TOKENS=1024
-LLM_TIMEOUT_SECONDS=120
+LLM_TIMEOUT_SECONDS=360
 SELF_CHECK_THRESHOLD=0.9696914553642273
-PIPELINE_DEBUG=false
-PIPELINE_LOG_FILE=
-
-JUDGE_BASE_URL=http://127.0.0.1:11434/v1
-JUDGE_MODEL=qwen3:4b
-JUDGE_API_KEY=ollama
-JUDGE_REASONING_EFFORT=none
-JUDGE_TEMPERATURE=0
-JUDGE_SEED=42
-JUDGE_MAX_TOKENS=1024
-# JUDGE_TIMEOUT_SECONDS=120
+PIPELINE_LOG_FILE=logs/pipeline.log
 ```
 
 После загрузки обеих моделей классификации запусти граф для одного документа
@@ -147,7 +137,7 @@ Judge проверяет факты, связи между ними, полно�
 
 ### Логи графа
 
-По умолчанию `--graph` пишет события в stderr. Для одновременной записи в файл задай `PIPELINE_LOG_FILE` в окружении или добавь строку в `.env`.
+`--graph` пишет события в stderr. В [.env.example](../.env.example) включена также запись в файл.
 
 ```dotenv
 PIPELINE_LOG_FILE=logs/pipeline.log
