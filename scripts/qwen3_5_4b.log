@@ -1,0 +1,221 @@
+Отчёт: /Users/andreykhodulapov/andrey_personal_projects/llm-text-handler/scripts/demo_20261225_235347_544052.log
+seed=42  documents=20  parallel_final=True
+sales_selection.txt  0.1s  queued  run_id=4f0ec0d3-c2a9-4d32-b636-9cfe41b64607
+sales_selection.txt  0.1s  extract  running
+sales_selection.txt  1.1s  classify  running
+sales_selection.txt  10.2s  generate  running
+sales_selection.txt  52.6s  self_check  running
+sales_selection.txt  60.7s  judge  running
+sales_selection.txt  95.0s  regenerate  running
+sales_selection.txt  132.4s  self_check_retry  running
+sales_selection.txt  136.4s  judge_retry  running
+sales_selection.txt  165.6s  judge_retry  failed
+Обработано файлов: 1/20
+demo_unclear_request.txt  0.0s  queued  run_id=3c37207c-4270-4685-93d1-f0db174fcde9
+demo_unclear_request.txt  0.0s  extract  running
+demo_unclear_request.txt  1.0s  classify  running
+demo_unclear_request.txt  4.1s  generate  running
+demo_unclear_request.txt  25.2s  self_check  running
+demo_unclear_request.txt  27.2s  judge  running
+demo_unclear_request.txt  36.3s  DONE
+{
+  "summary": "Пользователь просит создать памятку для новичков о получении заданий и контакте для вопросов.",
+  "category": "other",
+  "sentiment": "neutral",
+  "key_points": [
+    "Новички теряют ссылки на расписание и задают вопросы о заданиях.",
+    "Необходимо добавить контакт для консультаций, но ответственный не назначен.",
+    "Требуется подготовить черновик памятки."
+  ],
+  "final_answer": "Вот черновик памятки: 'Новичкам важно сохранять ссылку на расписание. Если возникли вопросы о заданиях, обращайтесь по контакту [неизвестно]. Ответственный за поддержку пока не определен.' Оставлено неизвестным имя ответственного и конкретная ссылка."
+}
+Обработано файлов: 2/20
+my_meeting.txt  0.0s  queued  run_id=ba62b826-ba74-4a37-b9a2-518ba5fe66e5
+my_meeting.txt  0.0s  extract  running
+my_meeting.txt  1.0s  classify  running
+my_meeting.txt  8.1s  generate  running
+my_meeting.txt  137.2s  generate  failed
+Обработано файлов: 3/20
+demo_support.txt  0.0s  queued  run_id=be454702-37ff-471d-9ff0-0e5320fe7ae5
+demo_support.txt  0.0s  extract  running
+demo_support.txt  1.0s  classify  running
+demo_support.txt  5.1s  generate  running
+demo_support.txt  114.0s  generate  failed
+Обработано файлов: 4/20
+feedback_suggestion.txt  0.0s  queued  run_id=29470c5e-a399-48ca-aaa7-63e2a9ee6f21
+feedback_suggestion.txt  0.0s  extract  running
+feedback_suggestion.txt  1.1s  classify  running
+feedback_suggestion.txt  12.2s  generate  running
+feedback_suggestion.txt  40.6s  self_check  running
+feedback_suggestion.txt  46.7s  judge  running
+feedback_suggestion.txt  57.8s  DONE
+{
+  "summary": "Команда из восьми человек использует продукт, но сталкивается с проблемой отсутствия статуса «на проверке», что требует ручного дублирования задач и создает риск потери информации.",
+  "category": "feedback",
+  "sentiment": "neutral",
+  "key_points": [
+    "Отсутствует статус «ждёт проверки» в системе, заставляющий менеджеров вручную дублировать информацию в список «На согласовании».",
+    "Одна заявка одновременно существует в двух местах, что приводит к ошибкам при переносе статуса.",
+    "Пользователь просит ввести промежуточный статус «на проверке» с назначением проверяющего и автоматическим возвратом задачи."
+  ],
+  "final_answer": "Для решения проблемы необходимо разработать новый статус «на проверке». Менеджерам нужно будет создать задачу, назначить исполнителя и проверить её. После проверки система должна автоматически вернуть задачу исполнителю или закрыть её. Это уберет необходимость в ручном дублировании данных."
+}
+Обработано файлов: 5/20
+multiple_intents.txt  0.0s  queued  run_id=44914e91-45e2-4092-a08b-66f1c7933c7e
+multiple_intents.txt  0.0s  extract  running
+multiple_intents.txt  1.1s  classify  running
+multiple_intents.txt  12.2s  generate  running
+multiple_intents.txt  44.5s  regenerate  running
+multiple_intents.txt  84.0s  revalidate  failed
+Обработано файлов: 6/20
+my_support.txt  0.0s  queued  run_id=670d0654-c5d9-480b-9b30-304e64013f41
+my_support.txt  0.0s  extract  running
+my_support.txt  1.0s  classify  running
+my_support.txt  10.1s  generate  running
+my_support.txt  121.2s  regenerate  running
+my_support.txt  150.5s  revalidate  failed
+Обработано файлов: 7/20
+sales_business.txt  0.0s  queued  run_id=64a7ccb7-cc7a-42c6-8a2b-1e9670a80d2e
+sales_business.txt  0.1s  extract  running
+sales_business.txt  1.1s  classify  running
+sales_business.txt  11.3s  generate  running
+sales_business.txt  38.5s  self_check  running
+sales_business.txt  43.6s  judge  running
+sales_business.txt  84.0s  regenerate  running
+sales_business.txt  121.4s  self_check_retry  running
+sales_business.txt  126.4s  judge_retry  running
+sales_business.txt  184.0s  judge_retry  failed
+Обработано файлов: 8/20
+english_request.txt  0.0s  queued  run_id=da80eedf-03b4-4ae6-9cd9-f4d42cbb8958
+english_request.txt  0.0s  classify  running
+english_request.txt  5.1s  generate  running
+english_request.txt  27.3s  self_check  running
+english_request.txt  31.4s  judge  running
+english_request.txt  101.1s  regenerate  running
+english_request.txt  131.3s  self_check_retry  running
+english_request.txt  134.4s  judge_retry  running
+english_request.txt  185.9s  judge_retry  failed
+Обработано файлов: 9/20
+mixed_language.txt  0.0s  queued  run_id=b9a3c315-e152-478d-b621-42d927c89c09
+mixed_language.txt  0.0s  extract  running
+mixed_language.txt  1.0s  classify  running
+mixed_language.txt  6.1s  generate  running
+mixed_language.txt  28.3s  self_check  running
+mixed_language.txt  31.4s  judge  running
+mixed_language.txt  64.7s  regenerate  running
+mixed_language.txt  90.0s  self_check_retry  running
+mixed_language.txt  93.0s  judge_retry  running
+mixed_language.txt  136.4s  judge_retry  failed
+Обработано файлов: 10/20
+one_fact.txt  0.0s  queued  run_id=a5560ee9-87d4-4f35-ae9b-f0eb5316900c
+one_fact.txt  0.0s  classify  running
+one_fact.txt  6.2s  generate  running
+one_fact.txt  35.5s  self_check  running
+one_fact.txt  38.6s  judge  running
+one_fact.txt  99.3s  regenerate  running
+one_fact.txt  146.0s  self_check_retry  running
+one_fact.txt  148.0s  judge_retry  running
+one_fact.txt  202.7s  judge_retry  failed
+Обработано файлов: 11/20
+general_education.txt  0.0s  queued  run_id=53b8ce26-a720-4855-b5dc-d8b6fbd50f08
+general_education.txt  0.0s  extract  running
+general_education.txt  1.1s  classify  running
+general_education.txt  16.2s  generate  running
+general_education.txt  61.9s  self_check  running
+general_education.txt  68.0s  judge  running
+general_education.txt  86.3s  DONE
+{
+  "summary": "Пользователь просит объяснить разницу между инфляцией спроса и издержек с примерами для базового понимания экономики.",
+  "category": "general_question",
+  "sentiment": "neutral",
+  "key_points": [
+    "Инфляция спроса возникает, когда избыточный спрос на товары заставляет цены расти при стабильных издержках.",
+    "Инфляция издержек происходит, когда рост цен на ресурсы (сырье, труд) увеличивает стоимость производства товаров.",
+    "В первом случае виноваты покупатели, во втором — производители, чьи расходы выросли."
+  ],
+  "final_answer": "Инфляция спроса: вы много покупаете, а товаров мало, цены растут. Пример: все бегут купить бензин, его становится дороже. Инфляция издержек: производителям стало дорого закупать сырье или платить за труд, они повышают цену товара. Пример: фермеру подорожали удобрения, он повышает цену на овощи. Чтобы понять новости, смотрите, кто инициировал рост цен."
+}
+Обработано файлов: 12/20
+complaint_refund.txt  0.0s  queued  run_id=104793fa-9f3c-4084-9e0e-821e64a6b799
+complaint_refund.txt  0.0s  extract  running
+complaint_refund.txt  1.1s  classify  running
+complaint_refund.txt  23.5s  generate  running
+complaint_refund.txt  75.2s  self_check  running
+complaint_refund.txt  83.3s  judge  running
+complaint_refund.txt  162.3s  regenerate  running
+complaint_refund.txt  229.2s  self_check_retry  running
+complaint_refund.txt  238.4s  judge_retry  running
+complaint_refund.txt  354.9s  judge_retry  failed
+Обработано файлов: 13/20
+general_personal.txt  0.0s  queued  run_id=8e1a58e9-1aa0-489e-a541-fab3c0eeaf79
+general_personal.txt  0.0s  extract  running
+general_personal.txt  1.1s  classify  running
+general_personal.txt  20.4s  generate  running
+general_personal.txt  78.1s  regenerate  running
+general_personal.txt  151.0s  revalidate  failed
+Обработано файлов: 14/20
+conflicting_dates.txt  0.0s  queued  run_id=77d8edfb-1b0e-482a-8432-b30c36ef3758
+conflicting_dates.txt  0.0s  extract  running
+conflicting_dates.txt  1.1s  classify  running
+conflicting_dates.txt  7.2s  generate  running
+conflicting_dates.txt  205.7s  generate  failed
+Обработано файлов: 15/20
+my_unclear.txt  0.0s  queued  run_id=935fbafb-a72c-479f-b46b-5cce2c75f489
+my_unclear.txt  0.0s  extract  running
+my_unclear.txt  1.0s  classify  running
+my_unclear.txt  12.2s  generate  running
+my_unclear.txt  205.6s  generate  failed
+Обработано файлов: 16/20
+feedback_mixed.txt  0.0s  queued  run_id=16280824-3c27-4235-b934-56279cb4e42c
+feedback_mixed.txt  0.0s  extract  running
+feedback_mixed.txt  1.1s  classify  running
+feedback_mixed.txt  19.4s  generate  running
+feedback_mixed.txt  65.1s  self_check  running
+feedback_mixed.txt  73.2s  judge  running
+feedback_mixed.txt  130.9s  regenerate  running
+feedback_mixed.txt  198.8s  self_check_retry  running
+feedback_mixed.txt  206.9s  judge_retry  running
+feedback_mixed.txt  264.7s  judge_retry  failed
+Обработано файлов: 17/20
+feedback_positive.txt  0.0s  queued  run_id=1fdf5e9f-aaf9-432d-88c6-46811bd155d9
+feedback_positive.txt  0.0s  extract  running
+feedback_positive.txt  1.0s  classify  running
+feedback_positive.txt  19.4s  generate  running
+feedback_positive.txt  60.0s  self_check  running
+feedback_positive.txt  67.1s  judge  running
+feedback_positive.txt  97.7s  regenerate  running
+feedback_positive.txt  152.4s  self_check_retry  running
+feedback_positive.txt  159.6s  judge_retry  running
+feedback_positive.txt  204.2s  judge_retry  failed
+Обработано файлов: 18/20
+complaint_emotional.txt  0.0s  queued  run_id=2f7cb3b5-4637-49e2-ac2a-ea60f6cecedf
+complaint_emotional.txt  0.0s  extract  running
+demo_meeting.txt  0.0s  queued  run_id=201fc70f-b3e6-4612-8bbe-a567d0ef6c1c
+demo_meeting.txt  0.1s  extract  running
+complaint_emotional.txt  1.0s  classify  running
+demo_meeting.txt  1.1s  classify  running
+demo_meeting.txt  14.4s  generate  running
+complaint_emotional.txt  51.0s  generate  running
+demo_meeting.txt  75.7s  self_check  running
+demo_meeting.txt  101.3s  judge  running
+complaint_emotional.txt  143.4s  self_check  running
+complaint_emotional.txt  155.7s  judge  running
+demo_meeting.txt  162.2s  DONE
+{
+  "summary": "Команда согласовала выпуск тестовой формы заявки 18 декабря с проверкой полей Ирой до 16 декабря.",
+  "category": "meeting",
+  "sentiment": "neutral",
+  "key_points": [
+    "Ира должна проверить поля и тексты ошибок к 16 декабря.",
+    "Релиз тестовой версии формы запланирован на 18 декабря.",
+    "Павел должен собрать отзывы пяти коллег после релиза для следующей встречи."
+  ],
+  "final_answer": "Коллеги, напоминаю о плане: Ира, проверьте поля и тексты ошибок до 16 декабря. Релиз формы состоится 18 декабря. Павел, соберите отзывы пяти коллег после запуска и принесите их на следующую встречу."
+}
+Обработано файлов: 19/20
+complaint_emotional.txt  263.1s  regenerate  running
+complaint_emotional.txt  332.1s  self_check_retry  running
+complaint_emotional.txt  340.2s  judge_retry  running
+complaint_emotional.txt  412.2s  judge_retry  failed
+Обработано файлов: 20/20
+selected=20  submitted=20  succeeded=4  failed=16  unfinished=0  duration=3339.2s
