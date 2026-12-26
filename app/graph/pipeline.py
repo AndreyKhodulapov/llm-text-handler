@@ -31,6 +31,9 @@ def build_pipeline(
     def needs_judge(state: PipelineState) -> bool:
         return state.needs_judge
 
+    def retry_judge(state: PipelineState) -> bool:
+        return state.can_retry_judge
+
     generate = partial(nodes.generate, client_factory=client_factory)
     self_check = partial(nodes.self_check, classifier=classifier, threshold=threshold)
     judge = partial(nodes.judge, client_factory=judge_client_factory)
@@ -42,11 +45,14 @@ def build_pipeline(
     graph.add_node("validate", nodes.validate)
     graph.add_node("self_check", self_check)
     graph.add_node("judge", judge)
+    graph.add_node("route_recovery", nodes.route_recovery)
+    graph.add_node("judge_format_retry", judge)
     graph.add_node("build_fallback", nodes.build_fallback)
     graph.add_node("regenerate", generate)
     graph.add_node("revalidate", nodes.validate)
     graph.add_node("self_check_retry", self_check)
     graph.add_node("judge_retry", judge)
+    graph.add_node("judge_corrected_format_retry", judge)
 
     graph.add_edge(START, "extract")
     graph.add_edge("extract", "classify")
@@ -55,11 +61,14 @@ def build_pipeline(
     graph.add_conditional_edges("generate", needs_correction, if_true="build_fallback", if_false="validate")
     graph.add_conditional_edges("validate", needs_correction, if_true="build_fallback", if_false="self_check")
     graph.add_conditional_edges("self_check", needs_judge, if_true="judge", if_false=END)
-    graph.add_conditional_edges("judge", needs_correction, if_true="build_fallback", if_false=END)
+    graph.add_conditional_edges("judge", lambda state: state.result is None, if_true="route_recovery", if_false=END)
+    graph.add_conditional_edges("route_recovery", retry_judge, if_true="judge_format_retry", if_false="build_fallback")
+    graph.add_conditional_edges("judge_format_retry", needs_correction, if_true="build_fallback", if_false=END)
 
     graph.add_edge("build_fallback", "regenerate")
     graph.add_edge("regenerate", "revalidate")
     graph.add_edge("revalidate", "self_check_retry")
     graph.add_conditional_edges("self_check_retry", needs_judge, if_true="judge_retry", if_false=END)
-    graph.add_edge("judge_retry", END)
+    graph.add_conditional_edges("judge_retry", retry_judge, if_true="judge_corrected_format_retry", if_false=END)
+    graph.add_edge("judge_corrected_format_retry", END)
     return graph

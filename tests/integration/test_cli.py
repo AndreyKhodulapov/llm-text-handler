@@ -212,8 +212,8 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
         bad.choices[0].finish_reason = "length"
         bad.choices[0].message.content = "Private partial response"
     create = sdk.return_value.chat.completions.create
-    outcomes = [make_completion(json.dumps(generator_payload)), bad] if role == "judge" else [bad]
-    create.side_effect = outcomes * 2
+    outcomes = [make_completion(json.dumps(generator_payload))] if role == "judge" else []
+    create.side_effect = [*outcomes, bad, bad]
 
     assert main.main() == 1
 
@@ -223,21 +223,25 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     ]
     assert "Private partial response" not in output + caplog.text
     assert f"{role}_format reason={reason}" in caplog.text
-    assert create.call_count == len(outcomes) * 2
-    correction = create.call_args_list[len(outcomes)].kwargs["messages"][1]["content"]
+    assert create.call_count == len(outcomes) + 2
+    correction = create.call_args.kwargs["messages"][1]["content"]
     assert "Private partial response" not in correction
-    assert ('"previous_response"' in correction) == (role == "judge")
+    assert '"previous_response"' not in correction
+    if role == "judge":
+        assert correction == create.call_args_list[-2].kwargs["messages"][1]["content"]
+        assert "outcome=retry_judge" in caplog.text
+        assert "judge_attempt=2" in caplog.text
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     assert report["results"] == []
     attempt, = report["attempts"]
     assert attempt["stop_reason"] == "error"
     assert attempt["status"] == "failed" and attempt["failure_reason"] == f"{role}_format"
-    assert len(attempt["generations"]) == 2
+    assert len(attempt["generations"]) == (1 if role == "judge" else 2)
     if role == "generator":
         assert all(item["raw_response"] is None for item in attempt["generations"])
     step = attempt["history"][-1]
-    assert step["node"] == ("judge_retry" if role == "judge" else "regenerate")
+    assert step["node"] == ("judge_format_retry" if role == "judge" else "regenerate")
     metadata = step["metadata"]
     assert metadata["error_kind"] == f"{role}_format"
     assert metadata["reason"] == reason
@@ -728,14 +732,14 @@ def test_duplicate_key_and_judge_data_are_private_in_both_logs_and_debug(
     conflict = make_completion('{"verdict":"FAIL","issues":["Private issue"],"verdict":"PASS","issues":[]}')
     repeated = make_completion('{"PrivateKey":"PrivateValue","PrivateKey":null}')
     create = sdk.return_value.chat.completions.create
-    create.side_effect = [candidate, conflict, candidate, conflict, repeated, repeated]
+    create.side_effect = [candidate, conflict, conflict, repeated, repeated]
 
     assert main.main() == 1
 
     output = capsys.readouterr()
     rows = json.loads(output.out)
     assert all(row["status"] == "PENDING" and row["response"] is None for row in rows)
-    assert "stage=judge_retry" in rows[0]["message_for_user"]
+    assert "stage=judge_format_retry" in rows[0]["message_for_user"]
     assert "stage=revalidate" in rows[1]["message_for_user"]
     logs = path.read_text(encoding="utf-8")
     assert logs == output.err

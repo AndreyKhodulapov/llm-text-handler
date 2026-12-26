@@ -169,8 +169,10 @@ def test_invalid_judge_output_has_no_invented_verdict_or_issues(
 
     nodes.judge(state, client_factory=lambda: judge)
 
-    assert state.correction_feedback == "judge_format"
-    assert state.force_judge
+    assert state.correction_feedback is None
+    assert not state.force_judge
+    assert state.can_retry_judge and state.judge_format_reason == reason
+    assert state.step_metadata["judge_attempt"] == 1
     assert state.result is None
     assert state.self_check is None
     assert state.step_metadata["error_kind"] == "judge_format"

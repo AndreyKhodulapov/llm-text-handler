@@ -1,11 +1,10 @@
 from collections.abc import Callable
 from dataclasses import asdict
-from typing import Literal
 
 from app.core.errors import ModelResponseError
 from app.graph.classification_pipeline import render_prompt
 from app.graph.extraction import extract_meaning
-from app.graph.prompts import build_fallback_prompt
+from app.graph.prompts import build_fallback_prompt, judge_retry_hint
 from app.graph.routing import InstructionLanguage, select_example
 from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
 from app.graph.self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
@@ -54,6 +53,8 @@ def build_fallback(state: PipelineState) -> None:
         state.prepared_prompt, feedback=feedback, previous_response=state.raw_response,
     )
     state.generation_number = 2
+    state.judge_attempt = 0
+    state.judge_format_reason = None
     state.raw_response = None
     state.candidate = None
     state.self_check = None
@@ -62,15 +63,13 @@ def build_fallback(state: PipelineState) -> None:
     state.step_result = f"generation={state.generation_number}, force_judge={state.force_judge}"
 
 
-def _format_failure(state: PipelineState, error: ModelResponseError, role: Literal["generator", "judge"]) -> None:
-    state.step_metadata.update(error_kind=f"{role}_format", reason=error.reason, **error.details)
+def _generator_failure(state: PipelineState, error: ModelResponseError) -> None:
+    state.step_metadata.update(error_kind="generator_format", reason=error.reason, **error.details)
     if not state.can_correct:
         raise error
     # Keep the generator's reason and fields without retaining the exception traceback.
-    state.correction_feedback = (
-        ModelResponseError(error.reason, str(error), **error.details) if role == "generator" else "judge_format"
-    )
-    state.step_result = f"{role}_format reason={error.reason}"
+    state.correction_feedback = ModelResponseError(error.reason, str(error), **error.details)
+    state.step_result = f"generator_format reason={error.reason}"
 
 
 def generate(state: PipelineState, *, client_factory: Callable[[], GenerationClient]) -> None:
@@ -82,7 +81,7 @@ def generate(state: PipelineState, *, client_factory: Callable[[], GenerationCli
             prompt.system_prompt, prompt.user_prompt, client_factory=client_factory, role="generator"
         )
     except ModelResponseError as exc:
-        _format_failure(state, exc, "generator")
+        _generator_failure(state, exc)
         return
     finally:
         if state.generations is not None:
@@ -103,7 +102,7 @@ def validate(state: PipelineState) -> None:
             state.raw_response, state.prepared_prompt.classification
         )
     except ModelResponseError as exc:
-        _format_failure(state, exc, "generator")
+        _generator_failure(state, exc)
         return
     state.step_result = "Проверены пять полей"
 
@@ -136,13 +135,23 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
     if state.extracted is None or state.candidate is None:
         raise ValueError("Для Judge нужны исходный текст и результат.")
     payload = judge_input(state.extracted.text, state.candidate)
+    instructions = JUDGE_INSTRUCTIONS
+    if state.judge_format_reason is not None:
+        instructions += "\n\n" + judge_retry_hint(state.judge_format_reason)
+        state.judge_format_reason = None
+    state.judge_attempt += 1
+    state.step_metadata["judge_attempt"] = state.judge_attempt
     try:
-        response = state.complete(JUDGE_INSTRUCTIONS, payload, client_factory=client_factory, role="judge")
+        response = state.complete(instructions, payload, client_factory=client_factory, role="judge")
         if state.generations is not None:
             state.step_metadata["raw_response"] = response
         check = parse_model_json(JudgeResult, response)
     except ModelResponseError as exc:
-        _format_failure(state, exc, "judge")
+        state.step_metadata.update(error_kind="judge_format", reason=exc.reason, **exc.details)
+        state.judge_format_reason = exc.reason
+        if not state.can_retry_judge:
+            raise
+        state.step_result = f"judge_format reason={exc.reason}"
         return
     state.self_check = check
     state.step_metadata.update(check.model_dump())
@@ -154,3 +163,14 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
     else:
         state.result = state.candidate
     state.step_result = f"{check.verdict}, calls={state.judge_calls}, issues={len(check.issues)}"
+
+
+def route_recovery(state: PipelineState) -> None:
+    if state.can_retry_judge:
+        route = "retry_judge"
+    elif state.can_correct and state.correction_feedback is not None:
+        route = "correct_text"
+    else:
+        raise ValueError("Нет доступного повтора проверки или исправления текста.")
+    state.step_metadata.update(generation_number=state.generation_number, route=route)
+    state.step_result = route

@@ -88,11 +88,16 @@ def log_attempt(run_id: UUID, node: str, role: str, generation_number: int, atte
 def log_node(run_id: UUID, step: StepTrace) -> None:
     meta = step.metadata
     kind = meta.get("error_kind") or ("execution_error" if step.error else None)
-    level = logging.ERROR if step.error else logging.WARNING if kind else logging.INFO
+    if step.error:
+        level, outcome = logging.ERROR, "failed"
+    elif kind:
+        level, outcome = logging.WARNING, "retry_judge" if kind == "judge_format" else "correction"
+    else:
+        level, outcome = logging.INFO, "success"
     log_event(
         level, event="node", run_id=run_id, node=step.node, generation_number=meta.get("generation_number"),
-        duration_ms=round(step.duration_ms, 3),
-        outcome="failed" if step.error else "correction" if kind else "success",
+        judge_attempt=meta.get("judge_attempt"), duration_ms=round(step.duration_ms, 3),
+        outcome=outcome,
         stage=step.error_stage, error_type=step.error_type, error_kind=kind,
         reason=meta.get("reason"), field=meta.get("field"),
         limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
