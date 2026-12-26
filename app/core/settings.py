@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel
 
-from app.graph.schemas import JudgeResult
+from app.graph.schemas import JudgeResult, TextResult
 from app.models.llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
 
 
@@ -135,6 +135,7 @@ class LLMSettings:
             generation=_graph_generation("LLM") if graph else None,
             timeout_seconds=_graph_timeout("LLM", 120.0) if graph else DEFAULT_TIMEOUT_SECONDS,
             check_models=_env_bool("LLM_CHECK_MODELS", True) if graph and not local else True,
+            response_schema=TextResult if graph else None,
         )
 
     def judge_from_env(self, *, local: bool = True) -> "LLMSettings":
