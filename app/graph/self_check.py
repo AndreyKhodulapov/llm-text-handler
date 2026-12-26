@@ -2,7 +2,6 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.graph.extraction import ExtractedMeaning, extract_meaning
 from app.graph.schemas import StructuredTextResult
 
 JUDGE_INSTRUCTIONS = """Ты проверяешь качество обработки текста. В JSON переданы исходный текст source и ответ result.
@@ -61,29 +60,4 @@ def evaluate_nli(
         min_entailment=minimum,
         threshold=threshold,
         needs_judge=minimum < threshold,
-    )
-
-
-@dataclass(frozen=True)
-class SetDiagnostics:
-    added_numbers: tuple[int, ...]
-    missing_numbers: tuple[int, ...]
-    common_lemmas: tuple[str, ...]
-    precision: float | None
-    recall: float | None
-    jaccard: float | None
-
-
-def compare_sets(source: ExtractedMeaning, result: StructuredTextResult) -> SetDiagnostics:
-    """Compare only factual fields. Advice in final_answer can introduce new details."""
-    answer = extract_meaning(" ".join([result.summary, *result.key_points]))
-    common = source.lemmas & answer.lemmas
-    union = source.lemmas | answer.lemmas
-    return SetDiagnostics(
-        added_numbers=tuple(sorted(answer.numbers - source.numbers)),
-        missing_numbers=tuple(sorted(source.numbers - answer.numbers)),
-        common_lemmas=tuple(sorted(common)),
-        precision=len(common) / len(answer.lemmas) if answer.lemmas else None,
-        recall=len(common) / len(source.lemmas) if source.lemmas else None,
-        jaccard=len(common) / len(union) if union else None,
     )

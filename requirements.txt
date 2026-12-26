@@ -8,5 +8,3 @@ numpy==1.26.4
 torch==2.2.2
 transformers==4.57.6
 huggingface-hub>=0.34,<1
-pymorphy3==2.0.6
-pymorphy3-dicts-ru==2.4.417150.4580142

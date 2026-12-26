@@ -382,7 +382,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
         assert private not in output
     assert "Private issue" not in caplog.text
     load_classifier.assert_called_once_with()
-    assert load_classifier.return_value.classify.call_count == 2
+    assert load_classifier.return_value.extract_features.call_count == 2
     assert create.call_count == 5
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))

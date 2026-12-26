@@ -2,11 +2,14 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+import torch
 from httpx import Request, Response
 from openai import APIStatusError
 
 from app.graph.schemas import ClassificationResult
-from app.models.classifier import DocumentClassifier
+from app.models.classifier import (
+    CATEGORY_HYPOTHESES, INTENT_HYPOTHESES, DocumentClassifier, LabeledLogits, SemanticProfile,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -56,6 +59,11 @@ def make_classifier(labels):
     def make(*, scores=None):
         classifier = Mock(spec_set=DocumentClassifier)
         classifier.classify.return_value = labels
+        classifier.extract_features.side_effect = lambda text: SemanticProfile(
+            category=LabeledLogits(tuple(CATEGORY_HYPOTHESES), torch.tensor([2., 0., 0., 0., 0., 0., 0.])),
+            intent=LabeledLogits(tuple(INTENT_HYPOTHESES), torch.tensor([0., 0., 0., 0., 2.])),
+            sentiment=LabeledLogits(("neutral", "positive", "negative"), torch.tensor([2., 0., 0.])),
+        )
         classifier.entailment.return_value = 0.9
         classifier.entailment.side_effect = scores
         return classifier

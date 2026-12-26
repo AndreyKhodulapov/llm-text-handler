@@ -53,7 +53,7 @@ def test_full_document_path_skips_judge_at_threshold(
         "category": labels.category,
         "sentiment": labels.sentiment,
     }
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     assert classifier.entailment.call_args_list == [
         call(source_text, field) for field in (generator_payload["summary"], *generator_payload["key_points"])
     ]
@@ -132,7 +132,7 @@ def test_judge_retries_format_per_candidate_and_corrects_only_after_fail(
     generations = 2 if corrected else 1
     assert state.generation_number == state.generation_calls == generations
     assert state.judge_calls == len(initial) + len(corrected)
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     assert classifier.entailment.call_count == 4 * generations
     assert state.generations is None
     checks = [step for step in snapshot.history if step.metadata.get("role") == "judge"]
@@ -226,7 +226,7 @@ def test_corrected_generation_at_threshold_skips_judge(
     assert public.status == "DONE" and public.response == state.result
     assert public.response.summary == generator_payload["summary"]
     assert (state.generation_calls, state.judge_calls) == (2, 0)
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     assert classifier.entailment.call_count == 4
     judge_factory.assert_not_called()
     initial, correction = [entry.args[1] for entry in generator.complete.call_args_list]
@@ -339,7 +339,7 @@ def test_transient_failure_recovers_in_same_node(
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.to_response().status == "DONE"
     assert [step.node for step in snapshot.history] == [*BASE_PATH, "judge"]
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     generate_factory.assert_called_once_with()
     judge_factory.assert_called_once_with()
     calls = failures + 1
@@ -455,14 +455,14 @@ def test_invalid_correction_after_judge_rejection_never_reuses_first_candidate(
         assert state.history[-1].error == "ValueError: NLI failed"
 
 
-@pytest.mark.parametrize("node", ["classify", "generate", "self_check", "judge"])
+@pytest.mark.parametrize("node", ["extract", "generate", "self_check", "judge"])
 def test_execution_errors_are_not_response_defects_or_api_failures(
     node, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
     error = ValueError("unexpected execution error")
     classifier = make_classifier(scores=[0.4] * 4)
-    if node == "classify":
-        classifier.classify.side_effect = error
+    if node == "extract":
+        classifier.extract_features.side_effect = error
     elif node == "self_check":
         classifier.entailment.side_effect = error
     generator = make_client(error if node == "generate" else json.dumps(generator_payload))
@@ -476,7 +476,7 @@ def test_execution_errors_are_not_response_defects_or_api_failures(
     assert step.node == node
     assert step.error == "ValueError: unexpected execution error"
     assert "error_kind" not in step.metadata and "retryable" not in step.metadata
-    assert (state.generation_calls, state.judge_calls) == (int(node != "classify"), int(node == "judge"))
+    assert (state.generation_calls, state.judge_calls) == (int(node != "extract"), int(node == "judge"))
 
 
 def test_blank_document_stops_at_extract_before_model_calls(make_classifier, graph_threshold):
@@ -490,6 +490,7 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
     (step,) = state.history
     assert step.node == "extract"
     assert "EmptyInputError" in step.error
+    classifier.extract_features.assert_not_called()
     classifier.classify.assert_not_called()
     factory.assert_not_called()
 

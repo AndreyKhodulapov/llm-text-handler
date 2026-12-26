@@ -1,13 +1,13 @@
 """Offline experiment 5.5. Run from the repository root with -m experiments.self_check.run."""
 import argparse
 import json
+import re
 from collections import Counter
 from dataclasses import dataclass
+from functools import cache
 from itertools import combinations_with_replacement
 from pathlib import Path
 from statistics import median
-
-from app.graph.extraction import extract_meaning
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -27,15 +27,46 @@ class Scores:
     jaccard: float | None
 
 
+# Keep negations such as "не", "нет" and "без" for the self-check.
+_STOP_WORDS = frozenset({
+    "а", "бы", "в", "для", "до", "же", "за", "и", "из", "или", "к", "ли",
+    "на", "но", "о", "об", "от", "по", "под", "при", "с", "у", "что", "чтобы",
+    "a", "an", "and", "at", "by", "for", "from", "in", "of", "on", "or",
+    "the", "to", "with",
+})
+
+
+@cache
+def _morph():
+    from pymorphy3 import MorphAnalyzer
+
+    return MorphAnalyzer()
+
+
+def _extract_numbers(text: str) -> frozenset[int]:
+    return frozenset(int(digits) for digits in re.findall(r"\d+", text))
+
+
+def _extract_lemmas(text: str) -> frozenset[str]:
+    words = set(re.findall(r"[а-яё]+|[a-z]+", text.lower()))
+    lemmas = set()
+    for word in words:
+        lemma = word if word.isascii() else _morph().parse(word)[0].normal_form
+        if lemma not in _STOP_WORDS:
+            lemmas.add(lemma)
+    return frozenset(lemmas)
+
+
 def measure(source, answer):
-    a, b = extract_meaning(source), extract_meaning(answer)
-    common = len(a.lemmas & b.lemmas)
-    union = a.lemmas | b.lemmas
+    source_numbers, answer_numbers = _extract_numbers(source), _extract_numbers(answer)
+    source_lemmas, answer_lemmas = _extract_lemmas(source), _extract_lemmas(answer)
+    common = len(source_lemmas & answer_lemmas)
+    union = source_lemmas | answer_lemmas
     return Scores(
-        tuple(sorted(b.numbers - a.numbers)),
-        tuple(sorted(a.numbers - b.numbers)),
-        common / len(b.lemmas) if b.lemmas else None,
-        common / len(a.lemmas) if a.lemmas else None,
+        tuple(sorted(answer_numbers - source_numbers)),
+        tuple(sorted(source_numbers - answer_numbers)),
+        common / len(answer_lemmas) if answer_lemmas else None,
+        common / len(source_lemmas) if source_lemmas else None,
         common / len(union) if union else None,
     )
 

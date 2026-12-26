@@ -1,27 +1,30 @@
 from collections.abc import Callable
-from dataclasses import asdict
 
 from app.core.errors import ModelResponseError
 from app.graph.classification_pipeline import render_prompt
-from app.graph.extraction import extract_meaning
+from app.graph.extraction import ExtractedMeaning, validate_input
 from app.graph.prompts import build_fallback_prompt, judge_retry_hint
 from app.graph.routing import InstructionLanguage, select_example
 from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
-from app.graph.self_check import JUDGE_INSTRUCTIONS, compare_sets, evaluate_nli, judge_input
+from app.graph.self_check import JUDGE_INSTRUCTIONS, evaluate_nli, judge_input
 from app.graph.state import GenerationClient, PipelineState
-from app.models.classifier import DocumentClassifier
+from app.models.classifier import DocumentClassifier, decide
 
 
-def extract(state: PipelineState) -> None:
-    source = extract_meaning(state.text)
-    state.extracted = source
-    state.step_result = f"numbers={len(source.numbers)}, lemmas={len(source.lemmas)}"
+def extract(state: PipelineState, *, classifier: DocumentClassifier) -> None:
+    validate_input(state.text)
+    profile = classifier.extract_features(state.text)
+    state.extracted = ExtractedMeaning(text=state.text, profile=profile)
+    state.step_result = (
+        f"category={len(profile.category.logits)}, intent={len(profile.intent.logits)}, "
+        f"sentiment={len(profile.sentiment.logits)}"
+    )
 
 
-def classify(state: PipelineState, *, classifier: DocumentClassifier) -> None:
+def classify(state: PipelineState) -> None:
     if state.extracted is None:
-        raise ValueError("Нет исходного текста после extract.")
-    labels = classifier.classify(state.extracted.text)
+        raise ValueError("Нет семантического профиля после extract.")
+    labels = decide(state.extracted.profile)
     state.classification = labels
     state.step_result = f"{labels.category} / {labels.sentiment} / {labels.intent or '—'}"
     state.step_metadata = labels.model_dump()
@@ -122,11 +125,6 @@ def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshol
     state.step_result = (
         f"min_entailment={nli.min_entailment}, threshold={nli.threshold}, needs_judge={state.needs_judge}"
     )
-    try:
-        state.step_metadata.update(asdict(compare_sets(state.extracted, state.candidate)))
-    except ValueError as exc:
-        # A number too long for int() must not change the route.
-        state.step_metadata["diagnostic_error"] = str(exc)
     if not state.needs_judge:
         state.result = state.candidate
 

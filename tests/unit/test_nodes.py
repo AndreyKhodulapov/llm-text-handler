@@ -1,5 +1,5 @@
 import json
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -16,22 +16,24 @@ def test_input_validation_raises_specific_error_for_blank_document(text):
         validate_input(text)
 
 
-def test_extract_preserves_original_text_numbers_and_negation():
+def test_extract_preserves_original_text_and_profile(make_classifier):
     text = "  В отчётах нет 3 задач, а в письме не указаны 12 дат.  "
     state = PipelineState(text)
-    nodes.extract(state)
+    classifier = make_classifier()
+    nodes.extract(state, classifier=classifier)
+    classifier.extract_features.assert_called_once_with(text)
     assert state.extracted.text == text
-    assert state.extracted.numbers == {3, 12}
-    assert {"отчёт", "задача", "дата", "не", "нет"} <= state.extracted.lemmas
-    assert {"в", "а"}.isdisjoint(state.extracted.lemmas)
+    assert state.step_result == "category=7, intent=5, sentiment=3"
 
 
-def test_classify_receives_text_and_records_labels(source_text, labels, make_classifier):
+def test_classify_receives_profile_and_records_labels(source_text, labels, make_classifier):
     classifier = make_classifier()
     state = PipelineState(source_text)
-    nodes.extract(state)
-    nodes.classify(state, classifier=classifier)
-    classifier.classify.assert_called_once_with(source_text)
+    nodes.extract(state, classifier=classifier)
+    with patch.object(nodes, "decide", return_value=labels) as decide:
+        nodes.classify(state)
+    decide.assert_called_once_with(state.extracted.profile)
+    classifier.classify.assert_not_called()
     assert state.classification == labels
     assert state.step_metadata == labels.model_dump()
 
@@ -52,9 +54,10 @@ def test_classify_receives_text_and_records_labels(source_text, labels, make_cla
 )
 def test_build_selects_instructions_and_example(
     category, sentiment, language, example, example_text, category_instruction, tone_instruction, source_text, labels,
+    make_classifier,
 ):
     state = PipelineState(source_text)
-    nodes.extract(state)
+    nodes.extract(state, classifier=make_classifier())
     state.classification = labels.model_copy(update={"category": category, "sentiment": sentiment})
 
     nodes.build(state, instruction_language=language)
@@ -73,13 +76,13 @@ def test_build_selects_instructions_and_example(
         assert "Пример входа" not in system_prompt
 
 
-def test_self_check_records_nli_and_diagnostics(
+def test_self_check_records_nli(
     graph_threshold, source_text, labels, generator_payload, make_classifier,
 ):
     state = PipelineState(source_text)
-    nodes.extract(state)
-    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     classifier = make_classifier(scores=[0.8, 0.9, 0.4, 0.7])
+    nodes.extract(state, classifier=classifier)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
 
     nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
 
@@ -90,34 +93,30 @@ def test_self_check_records_nli_and_diagnostics(
     }
     assert state.step_metadata["min_entailment"] == 0.4
     assert state.step_metadata["threshold"] == graph_threshold
-    assert state.step_metadata["added_numbers"] == ()
-    assert state.step_metadata["missing_numbers"] == ()
 
 
 @pytest.mark.parametrize(("score", "needs_judge"), [(0.4, True), (0.5, False)])
-def test_diagnostic_error_preserves_nli_route(
-    score, needs_judge, graph_threshold, source_text, generator_payload, labels, make_classifier, monkeypatch,
+def test_self_check_routes_by_minimum_nli(
+    score, needs_judge, graph_threshold, source_text, generator_payload, labels, make_classifier,
 ):
     state = PipelineState(source_text)
-    nodes.extract(state)
-    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     classifier = make_classifier(scores=[0.9, score, 0.9, 0.9])
-    monkeypatch.setattr(nodes, "compare_sets", Mock(side_effect=ValueError("number too long")))
+    nodes.extract(state, classifier=classifier)
+    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
 
     nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
 
     assert state.needs_judge is needs_judge
     assert state.step_metadata["route"] == ("low_nli" if needs_judge else "nli_pass")
     assert state.step_metadata["min_entailment"] == score
-    assert state.step_metadata["diagnostic_error"] == "number too long"
 
 
 @pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
 def test_judge_sends_source_and_five_fields_and_records_verdict(
-    verdict, source_text, generator_payload, labels, make_client,
+    verdict, source_text, generator_payload, labels, make_classifier, make_client,
 ):
     state = PipelineState(source_text)
-    nodes.extract(state)
+    nodes.extract(state, classifier=make_classifier())
     state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     answer = {"verdict": verdict, "issues": ["Исправьте число."] if verdict == "FAIL" else []}
     judge = make_client(json.dumps(answer), model="test-judge")
@@ -160,10 +159,10 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
     ('{"verdict":"PASS","issues":[],"extra":1}', "extra_forbidden"),
 ])
 def test_invalid_judge_output_has_no_invented_verdict_or_issues(
-    response, reason, source_text, generator_payload, labels, make_client,
+    response, reason, source_text, generator_payload, labels, make_classifier, make_client,
 ):
     state = PipelineState(source_text)
-    nodes.extract(state)
+    nodes.extract(state, classifier=make_classifier())
     state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     judge = make_client(response)
 
@@ -188,9 +187,11 @@ def test_invalid_judge_output_has_no_invented_verdict_or_issues(
     ({"helpful_response": None}, "string_type", "helpful_response"),
     ({"extra": True}, "extra_forbidden", None),
 ])
-def test_validation_records_schema_defects(change, reason, field, source_text, labels, generator_payload):
+def test_validation_records_schema_defects(
+    change, reason, field, source_text, labels, generator_payload, make_classifier,
+):
     state = PipelineState(source_text, classification=labels)
-    nodes.extract(state)
+    nodes.extract(state, classifier=make_classifier())
     nodes.build(state, instruction_language="ru")
     state.raw_response = json.dumps(generator_payload | change)
     nodes.validate(state)
@@ -209,8 +210,8 @@ def test_corrective_generation_reuses_labels_and_v2_validation(
 ):
     state = PipelineState(source_text)
     classifier = make_classifier()
-    nodes.extract(state)
-    nodes.classify(state, classifier=classifier)
+    nodes.extract(state, classifier=classifier)
+    nodes.classify(state)
     nodes.build(state, instruction_language="ru")
     original = state.prepared_prompt
     bad = json.dumps(generator_payload | {"key_points": ["a", "b"]})
@@ -228,7 +229,8 @@ def test_corrective_generation_reuses_labels_and_v2_validation(
     generator = make_client(json.dumps(generator_payload))
     nodes.generate(state, client_factory=lambda: generator)
 
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
+    classifier.classify.assert_not_called()
     generator.complete.assert_called_once()
     system, user = generator.complete.call_args.args
     assert system.startswith(original.system_prompt)
