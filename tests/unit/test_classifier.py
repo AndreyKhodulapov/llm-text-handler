@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.models.classifier import (
-    CATEGORY_MODEL, CATEGORY_REVISION, SENTIMENT_MODEL, SENTIMENT_REVISION, DocumentClassifier,
+    CATEGORY_MODEL, CATEGORY_REVISION, SENTIMENT_MODEL, SENTIMENT_REVISION, DocumentClassifier, NLIPairTooLongError,
 )
 
 
@@ -39,6 +39,14 @@ def test_pinned_snapshots_are_loaded_locally(models, tmp_path):
         models.weights.assert_any_call(directory, use_safetensors=True, local_files_only=True)
         models.tokenizer.assert_any_call(directory, local_files_only=True)
     assert models.weights.return_value.cpu.return_value.eval.call_count == 2
+
+
+def test_oversized_nli_pair_skips_inference(models):
+    classifier = DocumentClassifier.load()
+    models.tokenizer.return_value.return_value = {"input_ids": SimpleNamespace(shape=(1, 513))}
+    with pytest.raises(NLIPairTooLongError):
+        classifier.entailment("source", "claim")
+    classifier.category.model.assert_not_called()
 
 
 def test_only_missing_files_downloaded(models):

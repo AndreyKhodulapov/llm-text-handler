@@ -13,6 +13,7 @@ from app.graph.executor import execute_graph
 from app.graph.graph import END
 from app.graph.pipeline import build_pipeline
 from app.graph.state import PipelineState, RunContext
+from app.models.classifier import NLIPairTooLongError
 from app.repositories.run_repository import RunRepository
 
 
@@ -63,6 +64,21 @@ def test_full_document_path_skips_judge_at_threshold(
     )
     judge_factory.assert_not_called()
     assert (state.generation_calls, state.judge_calls) == (1, 0)
+
+
+def test_oversized_nli_pair_routes_full_source_to_judge(generator_payload, make_classifier, make_client):
+    source = "Текст документа. " * 512 + "Важное уточнение в конце."
+    classifier = make_classifier(scores=[0.99, NLIPairTooLongError()])
+    generator = make_client(json.dumps(generator_payload))
+    judge = make_client(PASS)
+    graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge, threshold=0)
+
+    state = graph.run(PipelineState(source))
+
+    assert [step.node for step in state.history] == [*BASE_PATH, "judge"]
+    assert state.history[-2].metadata["route"] == "nli_too_long"
+    assert json.loads(judge.complete.call_args.args[1])["source"] == source
+    assert state.result is not None
 
 
 def test_first_judge_pass_publishes_candidate_only_at_end(

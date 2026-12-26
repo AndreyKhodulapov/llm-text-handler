@@ -127,6 +127,10 @@ class _Model:
         return cls(model=model, tokenizer=tokenizer, max_length=max_length)
 
 
+class NLIPairTooLongError(ValueError):
+    """The full source and hypothesis do not fit in the NLI model's context."""
+
+
 @dataclass
 class DocumentClassifier:
     category: _Model
@@ -173,7 +177,7 @@ class DocumentClassifier:
 
         inputs = self.category.tokenize(source, text_pair=hypothesis, truncation=False)
         if inputs["input_ids"].shape[1] > self.category.max_length:
-            raise ValueError(f"Пара NLI превышает лимит {self.category.max_length} токенов.")
+            raise NLIPairTooLongError(f"Пара NLI превышает лимит {self.category.max_length} токенов.")
         with torch.inference_mode():
             logits = self.category.model(**inputs).logits
             return logits.softmax(dim=-1)[0, self.entailment_id].item()

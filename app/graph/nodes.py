@@ -8,7 +8,7 @@ from app.graph.routing import InstructionLanguage, select_example
 from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
 from app.graph.self_check import JUDGE_INSTRUCTIONS, evaluate_nli, judge_input
 from app.graph.state import GenerationClient, PipelineState
-from app.models.classifier import DocumentClassifier, decide
+from app.models.classifier import DocumentClassifier, NLIPairTooLongError, decide
 
 
 def extract(state: PipelineState, *, classifier: DocumentClassifier) -> None:
@@ -114,9 +114,15 @@ def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshol
     state.step_metadata["generation_number"] = state.generation_number
     if state.extracted is None or state.candidate is None:
         raise ValueError("Для проверки нужны исходный текст и результат.")
-    nli = evaluate_nli(
-        state.extracted.text, state.candidate, entailment=classifier.entailment, threshold=threshold
-    )
+    try:
+        nli = evaluate_nli(
+            state.extracted.text, state.candidate, entailment=classifier.entailment, threshold=threshold
+        )
+    except NLIPairTooLongError:
+        state.needs_judge = True
+        state.step_metadata["route"] = "nli_too_long"
+        state.step_result = "nli_too_long, needs_judge=True"
+        return
     state.needs_judge = state.force_judge or nli.needs_judge
     state.step_metadata.update(
         entailment=nli.scores, min_entailment=nli.min_entailment, threshold=nli.threshold,
