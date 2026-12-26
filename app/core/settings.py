@@ -4,6 +4,9 @@ from math import isfinite
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from pydantic import BaseModel
+
+from app.graph.schemas import JudgeResult, TextResult
 from app.models.llm_client import DEFAULT_TIMEOUT_SECONDS, GenerationSettings, LLMClient
 
 
@@ -111,6 +114,7 @@ class LLMSettings:
     generation: GenerationSettings | None
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
     check_models: bool = True
+    response_schema: type[BaseModel] | None = None
 
     @classmethod
     def from_env(cls, *, graph: bool, local: bool) -> "LLMSettings":
@@ -131,6 +135,7 @@ class LLMSettings:
             generation=_graph_generation("LLM") if graph else None,
             timeout_seconds=_graph_timeout("LLM", 120.0) if graph else DEFAULT_TIMEOUT_SECONDS,
             check_models=_env_bool("LLM_CHECK_MODELS", True) if graph and not local else True,
+            response_schema=TextResult if graph else None,
         )
 
     def judge_from_env(self, *, local: bool = True) -> "LLMSettings":
@@ -152,6 +157,7 @@ class LLMSettings:
             generation=_graph_generation("JUDGE", self.generation),
             timeout_seconds=_graph_timeout("JUDGE", self.timeout_seconds),
             check_models=_env_bool("JUDGE_CHECK_MODELS", self.check_models) if not local else True,
+            response_schema=JudgeResult,
         )
 
     def create_client(self) -> LLMClient:
@@ -162,4 +168,5 @@ class LLMSettings:
             reasoning_effort=self.reasoning_effort,
             generation=self.generation,
             timeout_seconds=self.timeout_seconds,
+            response_schema=self.response_schema,
         )

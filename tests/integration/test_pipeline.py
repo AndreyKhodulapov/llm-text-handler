@@ -53,7 +53,7 @@ def test_full_document_path_skips_judge_at_threshold(
         "category": labels.category,
         "sentiment": labels.sentiment,
     }
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     assert classifier.entailment.call_args_list == [
         call(source_text, field) for field in (generator_payload["summary"], *generator_payload["key_points"])
     ]
@@ -93,73 +93,101 @@ def test_first_judge_pass_publishes_candidate_only_at_end(
     assert state.result.final_answer == generator_payload["helpful_response"]
 
 
-@pytest.mark.parametrize("first", [FAIL, "invalid JSON", DUPLICATE], ids=["rejected", "judge-format", "duplicate"])
-@pytest.mark.parametrize("second", [PASS, FAIL, "invalid JSON", DUPLICATE], ids=["pass", "fail", "invalid", "duplicate"])
-def test_judge_failure_requires_new_judgment_even_at_high_nli(
-    first, second, source_text, generator_payload, make_classifier, make_client, graph_threshold,
+@pytest.mark.parametrize(("initial", "corrected"), [
+    ([FAIL], [PASS]),
+    ([FAIL], [FAIL]),
+    ([FAIL], ["invalid JSON", PASS]),
+    ([FAIL], [DUPLICATE, DUPLICATE]),
+    (["invalid JSON", PASS], []),
+    (["invalid JSON", FAIL], [PASS]),
+    (["invalid JSON", "invalid JSON"], []),
+    (["invalid JSON", DUPLICATE], []),
+    ([DUPLICATE, PASS], []),
+    ([DUPLICATE, FAIL], ["invalid JSON", PASS]),
+    ([DUPLICATE, FAIL], [DUPLICATE, "invalid JSON"]),
+    ([DUPLICATE, DUPLICATE], []),
+])
+def test_judge_retries_format_per_candidate_and_corrects_only_after_fail(
+    initial, corrected, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
     classifier = make_classifier(scores=[0.4] * 4 + [0.9] * 4)
     original = json.dumps(generator_payload)
     updated = json.dumps(generator_payload | {"summary": "Corrected summary"})
     generator = make_client(original, updated)
-    judge = make_client(first, second)
+    judge = make_client(*initial, *corrected)
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
     store = RunRepository()
 
     state = graph.run(PipelineState(source_text), on_update=store.save)
 
     snapshot = store.get(state.context.run_id, state.context.user_id)
-    assert [step.node for step in snapshot.history] == [*BASE_PATH, "judge", *RETRY_PATH, "judge_retry"]
-    assert state.generation_number == 2
-    assert (state.generation_calls, state.judge_calls) == (2, 2)
-    classifier.classify.assert_called_once_with(source_text)
-    assert classifier.entailment.call_count == 8
-    assert snapshot.history[-2].metadata["min_entailment"] == 0.9
-    assert snapshot.history[-2].metadata["route"] == "forced_judge"
+    path = [*BASE_PATH, "judge", "route_recovery"]
+    if len(initial) == 2:
+        path.append("judge_format_retry")
+    if corrected:
+        path.extend([*RETRY_PATH, "judge_retry"])
+        if len(corrected) == 2:
+            path.append("judge_corrected_format_retry")
+    assert [step.node for step in snapshot.history] == path
+    generations = 2 if corrected else 1
+    assert state.generation_number == state.generation_calls == generations
+    assert state.judge_calls == len(initial) + len(corrected)
+    classifier.extract_features.assert_called_once_with(source_text)
+    assert classifier.entailment.call_count == 4 * generations
     assert state.generations is None
-    assert [json.loads(entry.args[1])["result"]["summary"] for entry in judge.complete.call_args_list] == [
-        generator_payload["summary"], "Corrected summary",
-    ]
-    previous = snapshot.history[len(BASE_PATH)]
-    assert previous.error is None and previous.next_node == "build_fallback"
-    assert state.force_judge
-    initial_prompt, fallback_prompt = [entry.args[1] for entry in generator.complete.call_args_list]
-    feedback = json.loads(fallback_prompt.removeprefix(initial_prompt))
-    assert feedback["previous_response"] == original
-    if first == FAIL:
-        assert previous.metadata["error_kind"] == "judge_rejected"
+    checks = [step for step in snapshot.history if step.metadata.get("role") == "judge"]
+    calls = judge.complete.call_args_list
+    for index, (step, response) in enumerate(zip(checks, initial + corrected, strict=True)):
+        attempt = index + 1 if index < len(initial) else index - len(initial) + 1
+        assert step.metadata["judge_attempt"] == attempt
+        system, payload = calls[index].args
+        expected = generator_payload["summary"] if index < len(initial) else "Corrected summary"
+        assert json.loads(payload)["result"]["summary"] == expected
+        if attempt == 2:
+            assert payload == calls[index - 1].args[1]
+            assert system != calls[index - 1].args[0] and "Private" not in system
+        if response not in (PASS, FAIL):
+            assert step.metadata["error_kind"] == "judge_format"
+            assert step.metadata["reason"] == ("duplicate_key" if response == DUPLICATE else "json_invalid")
+            assert "issues" not in step.metadata and "verdict" not in step.metadata
+
+    if corrected:
+        assert checks[len(initial) - 1].metadata["error_kind"] == "judge_rejected"
+        assert state.force_judge
+        retry = snapshot.history[path.index("self_check_retry")]
+        assert retry.metadata["min_entailment"] == 0.9
+        assert retry.metadata["route"] == "forced_judge"
+        initial_prompt, fallback_prompt = [entry.args[1] for entry in generator.complete.call_args_list]
+        feedback = json.loads(fallback_prompt.removeprefix(initial_prompt))
+        assert feedback["previous_response"] == original
         assert feedback["issues"] == ["Unclear facts"]
-    else:
-        assert previous.metadata["error_kind"] == "judge_format"
-        assert previous.metadata["reason"] == ("duplicate_key" if first == DUPLICATE else "json_invalid")
         assert "Private" not in fallback_prompt
-        assert "issues" not in feedback and "issues" not in previous.metadata
+    else:
+        assert state.correction_feedback is None and state.raw_response == original
 
     last = snapshot.history[-1]
-    if second == PASS:
+    verdict = (corrected or initial)[-1]
+    if verdict == PASS:
         assert last.next_node == END
-        assert snapshot.stop_reason == "completed"
+        assert snapshot.stop_reason == "completed" and snapshot.failure_reason is None
         assert snapshot.to_response().status == "DONE"
-        assert snapshot.result.summary == "Corrected summary"
+        assert snapshot.result.summary == ("Corrected summary" if corrected else generator_payload["summary"])
         assert state.self_check.verdict == "PASS"
     else:
         assert last.next_node is None
         assert snapshot.status == "failed" and snapshot.stop_reason == "error"
-        assert snapshot.error == last.error
-        assert snapshot.current_node == "judge_retry"
+        assert snapshot.error == last.error and snapshot.current_node == path[-1]
         assert snapshot.result is state.result is None
         assert snapshot.to_response().model_dump() == {
             "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
         }
-        assert "stage=judge_retry, status=failed" in snapshot.to_response(debug=True).message_for_user
-        if second == FAIL:
-            assert last.metadata["error_kind"] == "judge_rejected"
+        assert f"stage={path[-1]}, status=failed" in snapshot.to_response(debug=True).message_for_user
+        if verdict == FAIL:
+            assert snapshot.failure_reason == "judge_rejected"
             assert state.self_check.verdict == "FAIL"
         else:
             assert state.self_check is None
-            assert last.metadata["error_kind"] == "judge_format"
-            assert last.metadata["reason"] == ("duplicate_key" if second == DUPLICATE else "json_invalid")
-            assert "issues" not in last.metadata and "verdict" not in last.metadata
+            assert snapshot.failure_reason == "judge_format"
 
 
 @pytest.mark.parametrize("defect", [
@@ -198,7 +226,7 @@ def test_corrected_generation_at_threshold_skips_judge(
     assert public.status == "DONE" and public.response == state.result
     assert public.response.summary == generator_payload["summary"]
     assert (state.generation_calls, state.judge_calls) == (2, 0)
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     assert classifier.entailment.call_count == 4
     judge_factory.assert_not_called()
     initial, correction = [entry.args[1] for entry in generator.complete.call_args_list]
@@ -311,7 +339,7 @@ def test_transient_failure_recovers_in_same_node(
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.to_response().status == "DONE"
     assert [step.node for step in snapshot.history] == [*BASE_PATH, "judge"]
-    classifier.classify.assert_called_once_with(source_text)
+    classifier.extract_features.assert_called_once_with(source_text)
     generate_factory.assert_called_once_with()
     judge_factory.assert_called_once_with()
     calls = failures + 1
@@ -427,14 +455,14 @@ def test_invalid_correction_after_judge_rejection_never_reuses_first_candidate(
         assert state.history[-1].error == "ValueError: NLI failed"
 
 
-@pytest.mark.parametrize("node", ["classify", "generate", "self_check", "judge"])
+@pytest.mark.parametrize("node", ["extract", "generate", "self_check", "judge"])
 def test_execution_errors_are_not_response_defects_or_api_failures(
     node, source_text, generator_payload, make_classifier, make_client, graph_threshold,
 ):
     error = ValueError("unexpected execution error")
     classifier = make_classifier(scores=[0.4] * 4)
-    if node == "classify":
-        classifier.classify.side_effect = error
+    if node == "extract":
+        classifier.extract_features.side_effect = error
     elif node == "self_check":
         classifier.entailment.side_effect = error
     generator = make_client(error if node == "generate" else json.dumps(generator_payload))
@@ -448,7 +476,7 @@ def test_execution_errors_are_not_response_defects_or_api_failures(
     assert step.node == node
     assert step.error == "ValueError: unexpected execution error"
     assert "error_kind" not in step.metadata and "retryable" not in step.metadata
-    assert (state.generation_calls, state.judge_calls) == (int(node != "classify"), int(node == "judge"))
+    assert (state.generation_calls, state.judge_calls) == (int(node != "extract"), int(node == "judge"))
 
 
 def test_blank_document_stops_at_extract_before_model_calls(make_classifier, graph_threshold):
@@ -462,6 +490,7 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
     (step,) = state.history
     assert step.node == "extract"
     assert "EmptyInputError" in step.error
+    classifier.extract_features.assert_not_called()
     classifier.classify.assert_not_called()
     factory.assert_not_called()
 

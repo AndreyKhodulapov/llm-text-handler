@@ -3,7 +3,6 @@ import re
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import Literal
 
 from app.core.errors import ModelResponseError
 from app.graph.routing import InstructionLanguage, select_instructions
@@ -37,7 +36,7 @@ OUTPUT_INSTRUCTIONS_EN = """Process the text inside <user_input> and return only
 Use exactly these three keys:
 - "summary": a non-empty string of at most 40 words.
 - "key_points": an array of exactly three non-empty strings, each at most 20 words.
-- "helpful_response": a short, helpful reply of at most 60 words as a non-empty string.
+- "helpful_response": a non-empty string. Aim for 40–45 words. Use fewer if sufficient. Never exceed 60 words.
 
 Keep the keys in English. Write all values in the language of the original user input.
 Do not invent facts. Do not include Markdown fences or text outside the JSON object."""
@@ -67,7 +66,7 @@ SEMANTIC_RU = Prompt(
 Используй ровно три ключа:
 - "summary": непустая строка до 40 слов.
 - "key_points": массив ровно из трёх непустых строк до 20 слов каждая.
-- "helpful_response": короткий полезный ответ в виде непустой строки до 60 слов.
+- "helpful_response": непустая строка. Ориентируйся на 40–45 слов. Если достаточно меньшего объёма, ответь короче. Не превышай 60 слов.
 
 Оставь ключи на английском языке. Все текстовые значения пиши на языке исходного текста.
 Если пользователь явно указал язык ответа, используй его. Сохраняй исходное написание имён, технических терминов и цитат.
@@ -129,7 +128,7 @@ def build_v2_routed(
     )
 
 
-type CorrectionFeedback = ModelResponseError | JudgeResult | Literal["judge_format"]
+type CorrectionFeedback = ModelResponseError | JudgeResult
 
 MAX_PREVIOUS_RESPONSE_CHARS = 4000
 MAX_ISSUES = 5
@@ -144,7 +143,10 @@ _FORMAT_HINTS = {
     "empty_response": "Предыдущий ответ пуст. Сформируй полный JSON.",
     "no_choices": "Модель не вернула ни одного варианта ответа. Сформируй полный JSON.",
     "malformed_response": "Не удалось получить текст ответа. Верни полный JSON одним сообщением.",
-    "truncated_response": "Ответ обрезан по лимиту токенов. Ответь короче и заверши JSON.",
+    "truncated_response": (
+        "Ответ обрезан по лимиту токенов. Ответь короче и верни полный JSON. "
+        "В key_points укажи ровно три пункта."
+    ),
     "json_invalid": "Невалидный JSON. Верни один корректный JSON-объект.",
     "duplicate_key": "В JSON повторяется имя поля. Верни каждое обязательное поле ровно один раз.",
     "model_type": "На верхнем уровне JSON должен быть объект.",
@@ -155,6 +157,23 @@ _FORMAT_HINTS = {
     "too_short": "В key_points слишком мало пунктов. Верни ровно три непустые строки.",
     "too_long": "В key_points слишком много пунктов. Верни ровно три непустые строки.",
 }
+
+_JUDGE_FORMAT_HINTS = {
+    "string_type": "Каждый элемент issues должен быть строкой. Не используй объекты.",
+    "string_too_short": "Каждое замечание в issues должно быть непустой строкой.",
+    "list_type": "Поле issues должно быть массивом строк.",
+    "literal_error": 'Значение verdict должно быть строкой "PASS" или "FAIL".',
+    "value_error": "Для PASS оставь issues пустым массивом, для FAIL укажи хотя бы одно замечание.",
+    "duplicate_key": "Запиши каждое поле ровно один раз.",
+    "truncated_response": "Ответ был обрезан. Сократи замечания и заверши JSON.",
+    "json_invalid": "Верни один корректный JSON-объект без разметки и пояснений.",
+}
+
+
+def judge_retry_hint(reason: str) -> str:
+    # Only fixed instructions may enter the system prompt.
+    hint = _JUDGE_FORMAT_HINTS.get(reason, "Верни JSON ровно с двумя полями verdict и issues.")
+    return f"Предыдущая оценка не прошла проверку формата. {hint}"
 
 
 def _generator_hint(error: ModelResponseError) -> str:
@@ -170,7 +189,10 @@ def _generator_hint(error: ModelResponseError) -> str:
     if error.reason == "word_limit" and field:
         limit, actual = error.details.get("limit"), error.details.get("actual")
         if isinstance(limit, int) and isinstance(actual, int):
-            return f"Сократи {field} до {limit} слов или меньше. Получено {actual}."
+            hint = f"Сократи {field} до {limit} слов или меньше. Получено {actual}."
+            if field == "helpful_response":
+                hint += " Ориентируйся на 40–45 слов. Убери повторы, сохрани важные факты, числа и условия."
+            return hint
     hint = _FORMAT_HINTS.get(error.reason)
     if hint and (field or "{field}" not in hint):
         return hint.format(field=field)
@@ -215,8 +237,6 @@ def build_fallback_prompt(
         ]
         if len(feedback.issues) > MAX_ISSUES:
             data["issues_truncated"] = True
-    elif feedback == "judge_format":
-        data["reason"] = "Проверка не дала валидной оценки. Заново сверь факты, язык и формат с исходником."
     else:
         raise ValueError("Неизвестная причина исправления.")
 

@@ -47,6 +47,8 @@ class PipelineState:
     prepared_prompt: PreparedPrompt | None = None
     example_key: str | None = None
     generation_number: int = 1
+    judge_attempt: int = 0
+    judge_format_reason: str | None = None
     # Only --record local retains previous prompts and generator outputs.
     generations: list[dict[str, object]] | None = field(default=None, repr=False)
     correction_feedback: CorrectionFeedback | None = None
@@ -65,7 +67,11 @@ class PipelineState:
 
     @property
     def force_judge(self) -> bool:
-        return isinstance(self.correction_feedback, JudgeResult) or self.correction_feedback == "judge_format"
+        return isinstance(self.correction_feedback, JudgeResult)
+
+    @property
+    def can_retry_judge(self) -> bool:
+        return self.judge_attempt == 1 and self.judge_format_reason is not None
 
     def complete(
         self,

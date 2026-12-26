@@ -64,7 +64,8 @@ def check_history(rows):
 
 def judge_outcome(history, doc):
     """Return the recorded Judge outcome and only the time spent in that node."""
-    checks = {"judge", "judge_retry", "self_check", "self_check_retry"}
+    judges = {"judge", "judge_retry", "judge_format_retry", "judge_corrected_format_retry"}
+    checks = judges | {"self_check", "self_check_retry"}
     step = next((item for item in reversed(history) if item["node"] in checks), None)
     if step is None:
         raise ValueError(f"Для {doc} отсутствует сохранённая проверка")
@@ -75,7 +76,7 @@ def judge_outcome(history, doc):
     if outcome:
         return outcome, step["duration_ms"]
     failed = step.get("error") or step.get("transition_reason") == "error"
-    if step["node"] in ("judge", "judge_retry"):
+    if step["node"] in judges:
         if failed:
             return "judge_error", step["duration_ms"]
         raise ValueError(f"Для {doc} отсутствует вердикт или ошибка Judge")

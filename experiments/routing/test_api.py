@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -12,7 +13,10 @@ from unittest.mock import patch
 import httpx
 from openai import APITimeoutError, NotFoundError
 
-from . import api
+from app.graph import prompts
+from experiments.utils import read_document
+
+from . import api, run
 
 ANSWER = {"summary": "Итоги", "key_points": ["Раз", "Два", "Три"], "helpful_response": "Ответ"}
 
@@ -24,6 +28,17 @@ def completion(content=json.dumps(ANSWER), model=api.MODEL, finish="stop"):
 
 class RoutingApiTest(unittest.TestCase):
     def setUp(self):
+        # Step 4.4 predates both the longer one_fact sample and the new reply length guidance.
+        system = prompts.SEMANTIC.system_prompt.replace(
+            "a non-empty string. Aim for 40–45 words. Use fewer if sufficient. Never exceed 60 words.",
+            "a short, helpful reply of at most 60 words as a non-empty string.",
+        )
+        self.enterContext(patch.object(prompts, "SEMANTIC", replace(prompts.SEMANTIC, system_prompt=system)))
+        one_fact = "22 декабря библиотека закрыта.\n"
+        self.enterContext(patch.object(
+            run, "read_document",
+            side_effect=lambda path: one_fact if path.name == "one_fact.txt" else read_document(path),
+        ))
         directory = self.enterContext(tempfile.TemporaryDirectory())
         self.path = Path(directory) / "report.json"
         self.repeat_path = Path(directory) / "repeat.json"

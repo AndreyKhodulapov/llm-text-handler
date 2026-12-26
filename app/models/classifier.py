@@ -3,13 +3,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 from app.graph.schemas import Category, ClassificationResult, Intent, Sentiment
 
 if TYPE_CHECKING:
     from _thread import LockType
 
+    from torch import Tensor
     from transformers import BatchEncoding, PreTrainedModel, PreTrainedTokenizerBase
 
 Label = TypeVar("Label", bound=str)
@@ -58,6 +59,38 @@ INTENT_HYPOTHESES: dict[Intent, str] = {
     "perform_action": "The author asks someone to carry out an operation or change the state of a service or account.",
     "generate_text": "The author asks for a written message, draft, report or another piece of text.",
 }
+
+
+@dataclass(frozen=True)
+class LabeledLogits(Generic[Label]):
+    labels: tuple[Label, ...]
+    logits: Tensor
+
+    def probabilities(self) -> dict[Label, float]:
+        return dict(zip(self.labels, self.logits.softmax(dim=0).tolist(), strict=True))
+
+
+@dataclass(frozen=True)
+class SemanticProfile:
+    category: LabeledLogits[Category]
+    intent: LabeledLogits[Intent]
+    sentiment: LabeledLogits[Sentiment]
+
+
+def decide(profile: SemanticProfile) -> ClassificationResult:
+    """Normalize each group independently, preserving candidate order for ties."""
+    category_scores = profile.category.probabilities()
+    intent_scores = profile.intent.probabilities()
+    sentiment_scores = profile.sentiment.probabilities()
+    intent = max(intent_scores, key=intent_scores.__getitem__)
+    return ClassificationResult(
+        category=max(category_scores, key=category_scores.__getitem__),
+        sentiment=max(sentiment_scores, key=sentiment_scores.__getitem__),
+        intent=intent if intent_scores[intent] >= INTENT_THRESHOLD else None,
+        category_scores=category_scores,
+        sentiment_scores=sentiment_scores,
+        intent_scores=intent_scores,
+    )
 
 
 @dataclass
@@ -117,27 +150,22 @@ class DocumentClassifier:
 
         return cls(category=category, sentiment=sentiment, entailment_id=entailment_id, sentiment_labels=labels)
 
-    def classify(self, text: str) -> ClassificationResult:
-        """Score category, intent and sentiment independently from the original text."""
+    def extract_features(self, text: str) -> SemanticProfile:
+        """Run the models once per group and keep their raw logits."""
         if not text.strip():
             raise ValueError("Входной текст пуст.")
 
         import torch
 
         with torch.inference_mode():
-            category_scores = self._classify_zero_shot(text, CATEGORY_HYPOTHESES)
-            intent_scores = self._classify_zero_shot(text, INTENT_HYPOTHESES)
-            sentiment_scores = self._classify_sentiment(text)
+            return SemanticProfile(
+                category=self._zero_shot_logits(text, CATEGORY_HYPOTHESES),
+                intent=self._zero_shot_logits(text, INTENT_HYPOTHESES),
+                sentiment=self._sentiment_logits(text),
+            )
 
-        intent = max(intent_scores, key=intent_scores.__getitem__)
-        return ClassificationResult(
-            category=max(category_scores, key=category_scores.__getitem__),
-            sentiment=max(sentiment_scores, key=sentiment_scores.__getitem__),
-            intent=intent if intent_scores[intent] >= INTENT_THRESHOLD else None,
-            category_scores=category_scores,
-            sentiment_scores=sentiment_scores,
-            intent_scores=intent_scores,
-        )
+    def classify(self, text: str) -> ClassificationResult:
+        return decide(self.extract_features(text))
 
     def entailment(self, source: str, hypothesis: str) -> float:
         """Score one NLI pair independently, using both BGE-M3 classes."""
@@ -150,7 +178,7 @@ class DocumentClassifier:
             logits = self.category.model(**inputs).logits
             return logits.softmax(dim=-1)[0, self.entailment_id].item()
 
-    def _classify_zero_shot(self, text: str, hypotheses: dict[Label, str]) -> dict[Label, float]:
+    def _zero_shot_logits(self, text: str, hypotheses: dict[Label, str]) -> LabeledLogits[Label]:
         inputs = self.category.tokenize(
             [text] * len(hypotheses),
             text_pair=list(hypotheses.values()),
@@ -159,13 +187,13 @@ class DocumentClassifier:
             max_length=self.category.max_length,
         )
         logits = self.category.model(**inputs).logits[:, self.entailment_id]
-        return dict(zip(hypotheses, logits.softmax(dim=0).tolist(), strict=True))
+        return LabeledLogits(tuple(hypotheses), logits)
 
-    def _classify_sentiment(self, text: str) -> dict[Sentiment, float]:
+    def _sentiment_logits(self, text: str) -> LabeledLogits[Sentiment]:
         inputs = self.sentiment.tokenize(
             text,
             truncation="only_first",
             max_length=self.sentiment.max_length,
         )
         logits = self.sentiment.model(**inputs).logits[0]
-        return dict(zip(self.sentiment_labels, logits.softmax(dim=0).tolist(), strict=True))
+        return LabeledLogits(self.sentiment_labels, logits)
