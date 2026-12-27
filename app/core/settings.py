@@ -48,10 +48,6 @@ def _env_bool(name: str, default: bool) -> bool:
     return value == "true"
 
 
-def pipeline_debug() -> bool:
-    return _env_bool("PIPELINE_DEBUG", False)
-
-
 def self_check_threshold() -> float:
     """Default to the minimum field entailment threshold from experiment 5.5.2."""
     try:

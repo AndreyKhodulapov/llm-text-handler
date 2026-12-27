@@ -65,7 +65,7 @@ def test_malformed_response_retries_only_affected_role(
     else:
         assert snapshot.status == "failed" and snapshot.failure_reason == f"{role}_format"
         assert snapshot.current_node == ("judge_format_retry" if role == "judge" else "regenerate")
-        assert public.status == "PENDING" and public.response is None
+        assert public.status == "FAILED" and public.response is None
 
 
 def test_judge_cannot_request_another_correction_after_generator_defect(
@@ -82,4 +82,4 @@ def test_judge_cannot_request_another_correction_after_generator_defect(
     assert (state.generation_calls, state.judge_calls) == (2, 2)
     assert snapshot.status == "failed" and snapshot.failure_reason == "judge_format"
     assert snapshot.current_node == "judge_corrected_format_retry"
-    assert snapshot.to_response().status == "PENDING" and snapshot.to_response().response is None
+    assert snapshot.to_response().status == "FAILED" and snapshot.to_response().response is None

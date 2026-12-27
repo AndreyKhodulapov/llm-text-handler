@@ -41,7 +41,8 @@ RESULT_RESPONSES = {
     200: {
         "description": "Публичное состояние обработки документа",
         "content": {"application/json": {"examples": {
-            "pending": {"value": PipelineResponse.pending(stage="generate", status="running", debug=True).model_dump()},
+            "pending": {"value": PipelineResponse.pending().model_dump()},
+            "failed": {"value": PipelineResponse.failed().model_dump()},
             "done": {"value": {
                 "status": "DONE",
                 "message_for_user": "Ваш запрос успешно обработан",

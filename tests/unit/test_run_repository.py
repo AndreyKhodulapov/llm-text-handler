@@ -19,7 +19,6 @@ def test_queued_snapshot_has_no_public_result():
     assert snapshot.to_response().model_dump() == {
         "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
     }
-    assert snapshot.to_response(debug=True).message_for_user == "Ваш запрос в обработке [stage=queued, status=queued]"
 
 
 def test_running_snapshot_is_isolated_from_state_and_readers():
@@ -43,10 +42,6 @@ def test_running_snapshot_is_isolated_from_state_and_readers():
     assert snapshot.result is None
     assert snapshot.to_response().model_dump() == {
         "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
-    }
-    assert snapshot.to_response(debug=True).model_dump() == {
-        "status": "PENDING", "message_for_user": "Ваш запрос в обработке [stage=self_check, status=running]",
-        "response": None,
     }
     assert store.get(context.run_id, user_id="other") is None
     assert store.get(uuid4(), user_id="owner") is None
@@ -87,9 +82,9 @@ def test_failure_reason_only_describes_the_terminal_step():
     store.save(state, None)
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.failure_reason == "execution_error"
-    assert snapshot.to_response(debug=True).model_dump() == {
-        "status": "PENDING", "response": None,
-        "message_for_user": "Ваш запрос в обработке [stage=build_fallback, status=failed]",
+    assert snapshot.to_response().model_dump() == {
+        "status": "FAILED", "response": None,
+        "message_for_user": "Не удалось обработать документ",
     }
 
 

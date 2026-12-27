@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from openai import APIError
 
 from app.graph.extraction import ExtractedMeaning
-from app.graph.graph import END, StepTrace, StopReason
+from app.graph.graph import StepTrace, StopReason
 from app.graph.prompts import CorrectionFeedback
 from app.graph.routing import InstructionLanguage
 from app.graph.schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
@@ -185,13 +185,12 @@ class RunSnapshot:
             return "execution_error"
         return str(self.history[-1].metadata.get("error_kind", "execution_error"))
 
-    def to_response(self, *, debug: bool = False) -> PipelineResponse:
+    def to_response(self) -> PipelineResponse:
         """Only a successfully completed run can publish its candidate."""
+        if self.status == "failed":
+            return PipelineResponse.failed()
         if self.status != "succeeded":
-            return PipelineResponse.pending(
-                stage=self.current_node or self.status, status=self.status, debug=debug,
-            )
-        suffix = f" [stage={END}, status={self.status}]" if debug else ""
+            return PipelineResponse.pending()
         return PipelineResponse(
-            status="DONE", message_for_user=f"Ваш запрос успешно обработан{suffix}", response=self.result,
+            status="DONE", message_for_user="Ваш запрос успешно обработан", response=self.result,
         )

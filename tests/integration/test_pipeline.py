@@ -41,9 +41,6 @@ def test_full_document_path_skips_judge_at_threshold(
     assert snapshot.to_response().model_dump() == {
         "status": "DONE", "message_for_user": "Ваш запрос успешно обработан", "response": state.result.model_dump(),
     }
-    assert snapshot.to_response(debug=True).message_for_user == (
-        "Ваш запрос успешно обработан [stage=END, status=succeeded]"
-    )
     assert [step.node for step in state.history] == BASE_PATH
     assert state.history[-1].next_node == END
     assert state.history[-1].metadata["min_entailment"] == graph_threshold
@@ -195,9 +192,8 @@ def test_judge_retries_format_per_candidate_and_corrects_only_after_fail(
         assert snapshot.error == last.error and snapshot.current_node == path[-1]
         assert snapshot.result is state.result is None
         assert snapshot.to_response().model_dump() == {
-            "status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None,
+            "status": "FAILED", "message_for_user": "Не удалось обработать документ", "response": None,
         }
-        assert f"stage={path[-1]}, status=failed" in snapshot.to_response(debug=True).message_for_user
         if verdict == FAIL:
             assert snapshot.failure_reason == "judge_rejected"
             assert state.self_check.verdict == "FAIL"
@@ -275,7 +271,7 @@ def test_generator_correction_uses_normal_nli_route_and_spends_only_correction(
     if verdict == FAIL:
         assert snapshot.stop_reason == "error" and snapshot.status == "failed"
         assert snapshot.current_node == "judge_retry"
-        assert snapshot.to_response().status == "PENDING"
+        assert snapshot.to_response().status == "FAILED"
         assert snapshot.to_response().response is None
         assert snapshot.result is None
     else:
@@ -331,7 +327,7 @@ def test_repeated_invalid_generation_stops_at_revalidate(
         }
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert (snapshot.status, snapshot.current_node, snapshot.result) == ("failed", "revalidate", None)
-    assert snapshot.to_response().status == "PENDING"
+    assert snapshot.to_response().status == "FAILED"
     assert snapshot.to_response().response is None
 
 
@@ -420,8 +416,7 @@ def test_api_failure_records_final_error_and_stops_at_failed_node(
     assert snapshot.status == "failed"
     assert snapshot.current_node == node
     assert snapshot.error == step.error
-    assert f"stage={node}, status=failed" in snapshot.to_response(debug=True).message_for_user
-    assert snapshot.to_response().status == "PENDING"
+    assert snapshot.to_response().status == "FAILED"
     assert snapshot.to_response().response is None
 
 
@@ -460,7 +455,7 @@ def test_invalid_correction_after_judge_rejection_never_reuses_first_candidate(
 
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert snapshot.status == "failed" and snapshot.current_node == failure_node
-    assert snapshot.to_response().status == "PENDING"
+    assert snapshot.to_response().status == "FAILED"
     assert snapshot.result is state.result is state.self_check is None
     assert (state.generation_calls, state.judge_calls) == (2, 1)
     if failure_node == "revalidate":
@@ -580,7 +575,8 @@ def test_parallel_runs_keep_results_and_failures_separate(
         assert run_events[-1]["event"] == "run_finished" and run_events[-1]["status"] == status
         snapshot = store.get(run_id, user_id=f"user-{index}")
         assert snapshot.status == status
-        assert snapshot.to_response().status == ("PENDING" if index == 1 else "DONE")
+        assert run_events[-1]["public_status"] == snapshot.to_response().status
+        assert snapshot.to_response().status == ("FAILED" if index == 1 else "DONE")
         assert snapshot.to_response().response == state.result
         assert snapshot.result == state.result
         assert snapshot.history == tuple(state.history)

@@ -31,7 +31,6 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
     monkeypatch.setattr("huggingface_hub.constants.HF_HUB_CACHE", str(tmp_path / "hub"))
     for key, value in {
         "DOCUMENTS_DIR": str(tmp_path / "documents"), "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
-        "PIPELINE_DEBUG": "true",
         "LLM_BASE_URL": "http://localhost:11434/v1", "LLM_MODEL": "generator", "LLM_API_KEY": "unused",
         "JUDGE_BASE_URL": "http://localhost:11434/v1", "JUDGE_MODEL": "judge", "JUDGE_API_KEY": "unused",
         "SELF_CHECK_THRESHOLD": "0.5", "RUN_WORKERS": "1", "RUN_QUEUE_SIZE": "1",
@@ -92,7 +91,7 @@ async def test_retry_final_write_without_replaying_graph(client, store, source_t
         assert response.status_code == 200
         pending = response.json()
         assert pending["status"] == "PENDING" and pending["response"] is None
-        assert pending["message_for_user"].endswith("status=running]")
+        assert pending["message_for_user"] == "Ваш запрос в обработке"
     finally:
         recover.set()
 
@@ -103,7 +102,9 @@ async def test_retry_final_write_without_replaying_graph(client, store, source_t
     assert store.get(run_id, "owner") == attempts[0]
     assert response.json()["status"] == "DONE"
     assert response.json()["response"]["final_answer"] == generator_payload["helpful_response"]
-    assert response.json() == attempts[0].to_response(debug=True).model_dump()
+    assert response.json() == attempts[0].to_response().model_dump()
+    repeated = await client.get(f"/v1/request/owner/{run_id}")
+    assert repeated.status_code == 200 and repeated.json() == response.json()
 
 
 @pytest.mark.anyio
@@ -138,6 +139,6 @@ async def test_read_outage_preserves_saved_result(client, store, source_text, mo
     response = await client.get(f"/v1/request/owner/{run_id}")
     assert response.status_code == 200
     assert response.json()["status"] == "DONE"
-    assert response.json() == original.to_response(debug=True).model_dump()
+    assert response.json() == original.to_response().model_dump()
     assert store.get(run_id, "owner") == original
     assert writes.call_count == before

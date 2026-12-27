@@ -16,7 +16,6 @@ from app.services.run_service import RunService
 def service(monkeypatch):
     service = Mock(spec_set=RunService)
     monkeypatch.setattr(app.state, "run_service", service, raising=False)
-    monkeypatch.setattr(app.state, "debug", False, raising=False)
     return service
 
 
@@ -129,18 +128,20 @@ async def test_bad_uuid_uses_standard_path_validation(client, service):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("debug", "message"), [
-    (False, "Ваш запрос в обработке"),
-    (True, "Ваш запрос в обработке [stage=read_document, status=failed]"),
-])
-async def test_failed_run_only_exposes_stage_and_status_in_debug(client, service, debug, message):
+async def test_failed_run_returns_stable_public_error(client, service):
     context = RunContext(user_id="Ира")
+    service.get.return_value = RunSnapshot.reading_document(context)
+    url = f"/v1/request/Ира/{context.run_id}"
+    pending = await client.get(url)
+    assert pending.status_code == 200 and pending.json()["status"] == "PENDING"
     service.get.return_value = RunSnapshot.failed_before_graph(context, "read_document", OSError("private"))
-    app.state.debug = debug
-    response = await client.get(f"/v1/request/Ира/{context.run_id}")
-    assert response.status_code == 200
-    assert response.json() == {"status": "PENDING", "message_for_user": message, "response": None}
-    service.get.assert_called_once_with("Ира", context.run_id)
+    for _ in range(2):
+        response = await client.get(url)
+        assert response.status_code == 200
+        assert response.json() == {
+            "status": "FAILED", "message_for_user": "Не удалось обработать документ", "response": None,
+        }
+    service.get.assert_called_with("Ира", context.run_id)
 
 
 def test_openapi_documents_required_form_and_public_examples():
@@ -158,4 +159,5 @@ def test_openapi_documents_required_form_and_public_examples():
     assert PipelineResponse.model_validate(invalid).status == "VALIDATION_ERROR"
     examples = get["responses"]["200"]["content"]["application/json"]["examples"]
     assert PipelineResponse.model_validate(examples["pending"]["value"]).status == "PENDING"
+    assert PipelineResponse.model_validate(examples["failed"]["value"]).status == "FAILED"
     assert PipelineResponse.model_validate(examples["done"]["value"]).status == "DONE"

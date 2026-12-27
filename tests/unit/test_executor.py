@@ -45,7 +45,7 @@ def test_retries_only_the_terminal_write(monkeypatch, caplog, generator_payload,
     assert all(r["run_id"] == state.context.run_id for r in retries)
     assert "Private" not in caplog.text + repr(retries)
     assert snapshot.status == ("succeeded" if success else "failed")
-    assert snapshot.to_response().status == ("DONE" if success else "PENDING")
+    assert snapshot.to_response().status == ("DONE" if success else "FAILED")
     assert snapshot.to_response().response == state.result
     assert state.on_attempt is None
 

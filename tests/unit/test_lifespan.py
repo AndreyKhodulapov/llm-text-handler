@@ -19,7 +19,7 @@ def startup(monkeypatch, tmp_path, make_classifier):
     for key, value in {
         "LLM_BASE_URL": "http://localhost:11434/v1", "LLM_MODEL": "generator", "LLM_API_KEY": "private",
         "JUDGE_MODEL": "judge", "DOCUMENTS_DIR": str(tmp_path / "documents"),
-        "PIPELINE_DEBUG": "true", "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
+        "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
         "RUN_WORKERS": "3", "RUN_QUEUE_SIZE": "7", "SELF_CHECK_THRESHOLD": "0.6",
     }.items():
         monkeypatch.setenv(key, value)
@@ -43,7 +43,6 @@ def test_lifespan_starts_once_and_cleans_up_after_error(startup, tmp_path):
     async def serve():
         async with main.lifespan(app):
             assert app.state.run_service is startup.service.return_value
-            assert app.state.debug is True
             startup.service.return_value.start.assert_called_once_with()
             startup.service.return_value.stop.assert_not_awaited()
             raise RuntimeError("server failed")

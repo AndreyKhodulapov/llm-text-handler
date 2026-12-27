@@ -82,7 +82,7 @@ class StructuredTextResult(BaseSchema):
 
 
 class PipelineResponse(BaseSchema):
-    status: Literal["PENDING", "DONE", "VALIDATION_ERROR"]
+    status: Literal["PENDING", "DONE", "FAILED", "VALIDATION_ERROR"]
     message_for_user: NonEmptyText
     response: StructuredTextResult | None
 
@@ -93,9 +93,12 @@ class PipelineResponse(BaseSchema):
         return self
 
     @classmethod
-    def pending(cls, *, stage: str, status: Literal["queued", "running", "failed"], debug: bool) -> Self:
-        suffix = f" [stage={stage}, status={status}]" if debug else ""
-        return cls(status="PENDING", message_for_user=f"Ваш запрос в обработке{suffix}", response=None)
+    def pending(cls) -> Self:
+        return cls(status="PENDING", message_for_user="Ваш запрос в обработке", response=None)
+
+    @classmethod
+    def failed(cls) -> Self:
+        return cls(status="FAILED", message_for_user="Не удалось обработать документ", response=None)
 
 
 class JudgeResult(BaseSchema):

@@ -13,7 +13,7 @@ from openai import APIConnectionError, APIError, APIStatusError, APITimeoutError
 
 from app.core.errors import EmptyInputError
 from app.core.pipeline_logging import graph_logging, log_failure
-from app.core.settings import LLMSettings, pipeline_debug, pipeline_log_file
+from app.core.settings import LLMSettings, pipeline_log_file
 from app.graph.executor import execute_graph
 from app.graph.extraction import validate_input
 from app.graph.pipeline import DEFAULT_INSTRUCTION_LANGUAGE, build_pipeline
@@ -84,7 +84,6 @@ def run_local_graph(
     record: bool,
     instruction_language: InstructionLanguage = DEFAULT_INSTRUCTION_LANGUAGE,
 ) -> int:
-    debug = pipeline_debug()
     judge_settings = settings.judge_from_env()
     graph = None
     setup_error = None
@@ -118,15 +117,15 @@ def run_local_graph(
                     judge_client_factory=judge_settings.create_client,
                 )
             if setup_error is not None:
-                stage, error = setup_error
-                public = PipelineResponse.pending(stage=stage, status="failed", debug=debug)
+                error = setup_error
+                public = PipelineResponse.failed()
             else:
                 stage = "create_run"
                 state = PipelineState(text=text, generations=[] if report is not None else None)
                 stage = "graph"
                 snapshot = execute_graph(graph, state, store)
                 stage = "response"
-                public = snapshot.to_response(debug=debug)
+                public = snapshot.to_response()
         except EmptyInputError as exc:
             log_failure(stage, exc, document=index)
             error = type(exc).__name__
@@ -134,9 +133,9 @@ def run_local_graph(
         except Exception as exc:
             error = type(exc).__name__
             if stage in ("setup", "build_pipeline"):
-                setup_error = (stage, error)
+                setup_error = error
             log_failure(stage, exc, document=index, state=state)
-            public = PipelineResponse.pending(stage=stage, status="failed", debug=debug)
+            public = PipelineResponse.failed()
 
         responses.append(public)
         if report is not None:

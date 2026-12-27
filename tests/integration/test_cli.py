@@ -31,7 +31,6 @@ def graph_cli(tmp_path, monkeypatch, make_classifier, graph_threshold):
     for name in tuple(os.environ):
         if name.startswith(("LLM_", "JUDGE_")):
             monkeypatch.delenv(name)
-    monkeypatch.delenv("PIPELINE_DEBUG", raising=False)
     monkeypatch.delenv("PIPELINE_LOG_FILE", raising=False)
     monkeypatch.setenv("LLM_BASE_URL", "http://localhost:11434/v1")
     monkeypatch.setenv("LLM_MODEL", "test-generator")
@@ -74,7 +73,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert exit_code == int(mixed_batch)
     output, log = capsys.readouterr()
     results = json.loads(output)
-    assert [row["status"] for row in results] == ["DONE", "PENDING" if mixed_batch else "DONE", "DONE"]
+    assert [row["status"] for row in results] == ["DONE", "FAILED" if mixed_batch else "DONE", "DONE"]
     assert [row["response"] and row["response"]["summary"] for row in results] == [
         "Document 1.", None if mixed_batch else "Document 2.", "Document 3.",
     ]
@@ -82,7 +81,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert "stage=" not in output
     events = _events(log)
     if mixed_batch:
-        assert results[1]["message_for_user"] == "Ваш запрос в обработке"
+        assert results[1]["message_for_user"] == "Не удалось обработать документ"
         assert "invalid JSON" not in output
         bad = [e for e in events if e.get("raw_response") == "invalid JSON"]
         assert [e["generation_number"] for e in bad] == [1, 2]
@@ -250,7 +249,7 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
 
     output, log = capsys.readouterr()
     assert json.loads(output) == [
-        {"status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None},
+        {"status": "FAILED", "message_for_user": "Не удалось обработать документ", "response": None},
     ]
     assert "Private partial response" not in output
     events = _events(log)
@@ -361,7 +360,6 @@ def test_legacy_cli_skips_empty_completion_and_keeps_long_response(
 def test_blank_documents_do_not_create_runs_or_load_models(graph_cli, monkeypatch, capsys):
     input_dir, load_classifier, _, sdk = graph_cli
     monkeypatch.setattr(sys, "argv", ["main.py", "--graph", str(input_dir)])
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     create_state = Mock()
     monkeypatch.setattr(main, "PipelineState", create_state)
     for number, text in enumerate(("", "\t \n")):
@@ -376,33 +374,31 @@ def test_blank_documents_do_not_create_runs_or_load_models(graph_cli, monkeypatc
     sdk.assert_not_called()
 
 
-def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys, monkeypatch):
+def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys):
     input_dir, load_classifier, _, sdk = graph_cli
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     for number, text in enumerate(("First", "", "Last")):
         (input_dir / f"{number}.txt").write_text(text, encoding="utf-8")
     load_classifier.side_effect = OSError("private location")
 
     assert main.main() == 1
     output, log = capsys.readouterr()
-    pending = {
-        "status": "PENDING", "message_for_user": "Ваш запрос в обработке [stage=setup, status=failed]",
+    failed = {
+        "status": "FAILED", "message_for_user": "Не удалось обработать документ",
         "response": None,
     }
     assert json.loads(output) == [
-        pending, {"status": "VALIDATION_ERROR", "message_for_user": "Входной текст не должен быть пустым",
-                  "response": None}, pending,
+        failed, {"status": "VALIDATION_ERROR", "message_for_user": "Входной текст не должен быть пустым",
+                  "response": None}, failed,
     ]
     assert "private location" not in output + log
     load_classifier.assert_called_once_with()
     sdk.assert_not_called()
 
 
-def test_debug_batch_keeps_failed_candidates_and_issues_private(
-    graph_cli, monkeypatch, capsys, tmp_path, make_completion,
+def test_batch_keeps_failed_candidates_and_issues_private(
+    graph_cli, capsys, tmp_path, make_completion,
 ):
     input_dir, load_classifier, _, sdk = graph_cli
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     (input_dir / "0.txt").write_text(" ", encoding="utf-8")
     (input_dir / "1.txt").write_text("Document 1.", encoding="utf-8")
     (input_dir / "2.txt").write_bytes(b"\xff")
@@ -419,12 +415,12 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     assert main.main() == 1
     output, log = capsys.readouterr()
     results = json.loads(output)
-    assert [row["status"] for row in results] == ["VALIDATION_ERROR", "PENDING", "PENDING", "DONE"]
+    assert [row["status"] for row in results] == ["VALIDATION_ERROR", "FAILED", "FAILED", "DONE"]
     assert [row["message_for_user"] for row in results] == [
         "Входной текст не должен быть пустым",
-        "Ваш запрос в обработке [stage=judge_retry, status=failed]",
-        "Ваш запрос в обработке [stage=read, status=failed]",
-        "Ваш запрос успешно обработан [stage=END, status=succeeded]",
+        "Не удалось обработать документ",
+        "Не удалось обработать документ",
+        "Ваш запрос успешно обработан",
     ]
     assert all(row["response"] is None for row in results[:3])
     assert results[-1]["response"]["summary"] == "Accepted"
@@ -454,7 +450,6 @@ def test_failed_run_logs_safe_reason_without_recording(
 ):
     input_dir, _, _, sdk = graph_cli
     monkeypatch.setattr(sys, "argv", ["main.py", "--graph", str(input_dir)])
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     (input_dir / "1.txt").write_text("Private input", encoding="utf-8")
     error = ValueError("Private dummy-cli-key") if failure == "execution" else api_error(failure)
     sdk.return_value.chat.completions.create.side_effect = error
@@ -462,11 +457,11 @@ def test_failed_run_logs_safe_reason_without_recording(
     output, log = capsys.readouterr()
     assert not (tmp_path / "experiments").exists()
     assert "Private" not in output + log and "dummy-cli-key" not in output + log
-    assert json.loads(output)[0]["response"] is None
-    assert "stage=generate, status=failed" in output
+    public, = json.loads(output)
+    assert public == {"status": "FAILED", "message_for_user": "Не удалось обработать документ", "response": None}
     end = _events(log)[-1]
     assert end["event"] == "run_finished" and end["status"] == "failed"
-    assert end["public_status"] == "PENDING" and end["last_node"] == "generate"
+    assert end["public_status"] == public["status"] and end["last_node"] == "generate"
     reason = "execution_error" if failure == "execution" else "generator_call"
     assert end["failure_reason"] == reason
     assert end["generator_calls"] == (4 if failure == 503 else 1)
@@ -486,7 +481,6 @@ def test_graph_report_failure_does_not_log_exception_text(graph_cli, monkeypatch
 def test_sdk_debug_and_api_error_cannot_expose_request_or_key(graph_cli, monkeypatch, caplog, capsys, tmp_path):
     input_dir, _, _, _ = graph_cli
     (input_dir / "1.txt").write_text("Private document", encoding="utf-8")
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
 
     def reject(request):
         assert request.headers["authorization"] == "Bearer dummy-cli-key"
@@ -571,7 +565,6 @@ def test_unexpected_setup_failure_is_logged_once_and_cached(graph_cli, monkeypat
     directory, load, _, sdk = graph_cli
     for index, source in enumerate(["Private first", " ", "Private last"]):
         (directory / f"{index}.txt").write_text(source, encoding="utf-8")
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     target = load
     if stage == "build_pipeline":
         target = Mock()
@@ -582,9 +575,9 @@ def test_unexpected_setup_failure_is_logged_once_and_cached(graph_cli, monkeypat
 
     output = capsys.readouterr()
     rows = json.loads(output.out)
-    assert [row["status"] for row in rows] == ["PENDING", "VALIDATION_ERROR", "PENDING"]
+    assert [row["status"] for row in rows] == ["FAILED", "VALIDATION_ERROR", "FAILED"]
     assert all(row["response"] is None for row in rows)
-    assert rows[0] == rows[2] and f"stage={stage}, status=failed" in rows[0]["message_for_user"]
+    assert rows[0] == rows[2] and rows[0]["message_for_user"] == "Не удалось обработать документ"
     load.assert_called_once()
     target.assert_called_once()
     sdk.assert_not_called()
@@ -600,7 +593,6 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
     directory, _, _, sdk = graph_cli
     for index in range(3):
         (directory / f"{index}.txt").write_text(f"Private {index}", encoding="utf-8")
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     save = main.RunRepository.save_snapshot
     runs = set()
 
@@ -618,9 +610,9 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
 
     output = capsys.readouterr()
     rows = json.loads(output.out)
-    assert [row["status"] for row in rows] == ["DONE", "PENDING", "DONE"]
+    assert [row["status"] for row in rows] == ["DONE", "FAILED", "DONE"]
     assert rows[1]["response"] is None
-    assert "stage=snapshot_save, status=failed" in rows[1]["message_for_user"]
+    assert rows[1]["message_for_user"] == "Не удалось обработать документ"
     assert create.call_count == (3 if node is None else 2)
     assert "Private" not in output.out + output.err
     events = _events(output.err)
@@ -732,7 +724,7 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
     for code in (1, 0):
         assert main.main() == code
         output = capsys.readouterr()
-        assert json.loads(output.out)[0]["status"] == ("PENDING" if code else "DONE")
+        assert json.loads(output.out)[0]["status"] == ("FAILED" if code else "DONE")
         events = _events(output.err)
         assert sum(e["event"] == "run_finished" for e in events) == 1
         assert sum(e["event"] == "api_attempt" for e in events) == 1
@@ -802,7 +794,6 @@ def test_duplicate_keys_preserve_raw_responses_in_both_logs_only(
     graph_cli, monkeypatch, tmp_path, capsys, make_completion, generator_payload,
 ):
     directory, _, _, sdk = graph_cli
-    monkeypatch.setenv("PIPELINE_DEBUG", "true")
     path = tmp_path / "pipeline.log"
     monkeypatch.setenv("PIPELINE_LOG_FILE", str(path))
     for i in (1, 2):
@@ -819,12 +810,13 @@ def test_duplicate_keys_preserve_raw_responses_in_both_logs_only(
 
     output = capsys.readouterr()
     rows = json.loads(output.out)
-    assert all(row["status"] == "PENDING" and row["response"] is None for row in rows)
-    assert "stage=judge_format_retry" in rows[0]["message_for_user"]
-    assert "stage=revalidate" in rows[1]["message_for_user"]
+    assert all(row["status"] == "FAILED" and row["response"] is None for row in rows)
+    assert all(row["message_for_user"] == "Не удалось обработать документ" for row in rows)
     logs = path.read_text(encoding="utf-8")
     assert logs == output.err
     events = _events(logs)
+    finished = [e for e in events if e["event"] == "run_finished"]
+    assert [e["last_node"] for e in finished] == ["judge_format_retry", "revalidate"]
     calls = [e for e in events if e["event"] == "api_attempt"]
     assert calls[0]["completion_tokens"] == 21 and all(c["prompt_tokens"] is None for c in calls)
     for role in ("judge", "generator"):
