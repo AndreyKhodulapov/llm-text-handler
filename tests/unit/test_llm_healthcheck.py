@@ -74,8 +74,9 @@ def test_no_model_list_calls_when_disabled(settings, sdk, caplog):
     with caplog.at_level("INFO"):
         check_llm_models(disabled, disabled)
     sdk.assert_not_called()
-    assert "llm_ready" not in caplog.text
-    assert caplog.text.count("event=llm_check_skipped") == 2
+    assert [(r.getMessage(), r.fields["role"]) for r in caplog.records] == [
+        ("llm_check_skipped", "LLM"), ("llm_check_skipped", "JUDGE"),
+    ]
 
 
 @pytest.mark.parametrize("skip_generator", [True, False])

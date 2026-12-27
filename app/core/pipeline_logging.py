@@ -1,11 +1,14 @@
 """Safe projections of graph progress. Never log trace results or raw exceptions."""
 
+import json
 import logging
 import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
+from datetime import UTC, datetime
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+from typing import Generator
 from uuid import UUID
 
 from app.graph.graph import StepTrace
@@ -14,12 +17,30 @@ from app.graph.state import PipelineState, RunSnapshot
 logger = logging.getLogger(__name__)
 
 
+def _json_default(value: object) -> str:
+    if isinstance(value, UUID):
+        return str(value)
+    raise TypeError(f"Unsupported log field type: {type(value).__name__}")
+
+
+class JsonLinesFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "time": datetime.fromtimestamp(record.created, UTC).isoformat(timespec="milliseconds"),
+            "level": record.levelname,
+            "logger": record.name,
+            "event": record.getMessage(),
+        }
+        fields = getattr(record, "fields", {})
+        entry.update((key, value) for key, value in fields.items() if key not in entry)
+        return json.dumps(entry, ensure_ascii=False, allow_nan=False, default=_json_default)
+
+
 class _LogFile(RotatingFileHandler):
     def handleError(self, record: logging.LogRecord) -> None:
         # StreamHandler normally prints a traceback and the failed record to stderr.
         self.setLevel(logging.CRITICAL + 1)
-        error_type = type(sys.exception()).__name__
-        print(f"ERROR event=error stage=log_write error_type={error_type} outcome=failed", file=sys.stderr)
+        log_failure("log_write", sys.exception())
 
     def close(self) -> None:
         try:
@@ -30,7 +51,7 @@ class _LogFile(RotatingFileHandler):
 
 
 @contextmanager
-def graph_logging(path: Path | None) -> Iterator[None]:
+def graph_logging(path: Path | None) -> Generator[None]:
     """Scope handlers and SDK verbosity to the CLI invocation or application lifespan."""
     with ExitStack() as stack:
         for name in ("openai", "httpx", "httpcore"):
@@ -39,15 +60,17 @@ def graph_logging(path: Path | None) -> Iterator[None]:
             sdk_logger.setLevel(max(logging.WARNING, sdk_logger.getEffectiveLevel()))
         stack.callback(logger.setLevel, logger.level)
         logger.setLevel(logging.INFO)
+        stack.callback(setattr, logger, "propagate", logger.propagate)
+        logger.propagate = False
+        formatter = JsonLinesFormatter()
 
         def attach(handler: logging.Handler) -> None:
-            handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+            handler.setFormatter(formatter)
             logger.addHandler(handler)
             stack.callback(handler.close)
             stack.callback(logger.removeHandler, handler)
 
-        if not any(getattr(h, "stream", None) is sys.stderr for h in logging.getLogger().handlers):
-            attach(logging.StreamHandler())
+        attach(logging.StreamHandler())
         if path is not None:
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -57,8 +80,8 @@ def graph_logging(path: Path | None) -> Iterator[None]:
         yield
 
 
-def log_event(level: int, **fields: object) -> None:
-    logger.log(level, " ".join(f"{key}={value}" for key, value in fields.items() if value is not None))
+def log_event(level: int, *, event: str, **fields: object) -> None:
+    logger.log(level, event, extra={"fields": fields})
 
 
 def log_failure(
@@ -103,7 +126,7 @@ def log_node(run_id: UUID, step: StepTrace) -> None:
         limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
         retryable=meta.get("retryable"), verdict=meta.get("verdict"), route=meta.get("route"),
         min_entailment=meta.get("min_entailment"), threshold=meta.get("threshold"),
-        transition_reason=step.transition_reason, next_node=step.next_node or "none",
+        transition_reason=step.transition_reason, next_node=step.next_node,
     )
 
 

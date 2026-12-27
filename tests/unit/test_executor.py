@@ -40,8 +40,10 @@ def test_retries_only_the_terminal_write(monkeypatch, caplog, generator_payload,
     assert progress.status == "running" and progress.current_node == "generate"
     assert len(writes) == 5 and all(item is snapshot for item in writes)
     assert sleep.call_args_list == [call(1), call(2), call(4), call(4)]
-    assert caplog.text.count("event=snapshot_retry") == 4
-    assert str(state.context.run_id) in caplog.text and "Private" not in caplog.text
+    retries = [r.fields for r in caplog.records if r.getMessage() == "snapshot_retry"]
+    assert [r["retry_delay_seconds"] for r in retries] == [1, 2, 4, 4]
+    assert all(r["run_id"] == state.context.run_id for r in retries)
+    assert "Private" not in caplog.text + repr(retries)
     assert snapshot.status == ("succeeded" if success else "failed")
     assert snapshot.to_response().status == ("DONE" if success else "PENDING")
     assert snapshot.to_response().response == state.result
@@ -67,4 +69,6 @@ def test_permanent_write_failure_does_not_retry_or_publish(monkeypatch, caplog):
     sleep.assert_not_called()
     assert snapshot.status == "failed" and snapshot.current_node == "snapshot_save"
     assert snapshot.to_response().response is None
-    assert "event=snapshot_failed" in caplog.text and "Private" not in caplog.text
+    failure, = [r.fields for r in caplog.records if r.getMessage() == "snapshot_failed"]
+    assert failure == {"run_id": state.context.run_id, "error_type": "ValueError"}
+    assert "Private" not in caplog.text + repr(failure)

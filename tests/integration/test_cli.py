@@ -2,7 +2,9 @@ import json
 import logging
 import os
 import sys
+from datetime import UTC, datetime
 from functools import partial
+from io import StringIO
 from unittest.mock import Mock, call
 
 import httpx
@@ -12,6 +14,10 @@ from openai import OpenAI
 from app.core import pipeline_logging
 from app.graph import nodes
 from experiments import main
+
+
+def _events(log: str) -> list[dict]:
+    return [json.loads(line) for line in log.splitlines()]
 
 
 @pytest.fixture
@@ -42,7 +48,7 @@ def graph_cli(tmp_path, monkeypatch, make_classifier, graph_threshold):
 
 @pytest.mark.parametrize("mixed_batch", [False, True], ids=["successful-batch", "mixed-batch"])
 def test_graph_cli_reports_batch_results_in_file_order(
-    mixed_batch, tmp_path, capsys, caplog, graph_cli, make_completion,
+    mixed_batch, tmp_path, capsys, graph_cli, make_completion,
 ):
     input_dir, load_classifier, load_dotenv, sdk = graph_cli
     for number in (3, 1, 2):
@@ -63,11 +69,10 @@ def test_graph_cli_reports_batch_results_in_file_order(
 
     create = sdk.return_value.chat.completions.create
     create.side_effect = respond
-    with caplog.at_level(logging.INFO):
-        exit_code = main.main()
+    exit_code = main.main()
 
     assert exit_code == int(mixed_batch)
-    output = capsys.readouterr().out
+    output, log = capsys.readouterr()
     results = json.loads(output)
     assert [row["status"] for row in results] == ["DONE", "PENDING" if mixed_batch else "DONE", "DONE"]
     assert [row["response"] and row["response"]["summary"] for row in results] == [
@@ -75,12 +80,14 @@ def test_graph_cli_reports_batch_results_in_file_order(
     ]
     assert all(set(row) == {"status", "message_for_user", "response"} for row in results)
     assert "stage=" not in output
+    events = _events(log)
     if mixed_batch:
         assert results[1]["message_for_user"] == "Ваш запрос в обработке"
-        assert "invalid JSON" not in output + caplog.text
-        assert "generator_format reason=json_invalid" in caplog.text
-    assert "stop_reason=completed" in caplog.text
-    assert ("stop_reason=error" in caplog.text) is mixed_batch
+        assert "invalid JSON" not in output + log
+        assert any(e.get("error_kind") == "generator_format" and e["reason"] == "json_invalid" for e in events)
+    assert [e["stop_reason"] for e in events if e["event"] == "run_finished"] == [
+        "completed", "error" if mixed_batch else "completed", "completed",
+    ]
     load_classifier.assert_called_once_with()
     load_dotenv.assert_called_once_with(tmp_path / ".env")
     expected_models = ["test-generator", "test-judge"] + ["test-generator"] * (3 if mixed_batch else 2)
@@ -90,7 +97,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert report_file.name.startswith("graph_")
     assert report_file.suffix == ".json"
     raw_report = report_file.read_text(encoding="utf-8")
-    assert "dummy-cli-key" not in output + raw_report + caplog.text
+    assert "dummy-cli-key" not in output + raw_report + log
     report = json.loads(raw_report)
     assert report["results"] == [row["response"] for row in results if row["status"] == "DONE"]
     assert report["examples_sha256"] == "214b2d9d835dbb0a1604955d5ca45506325aaade97f176a33436df0227e75582"
@@ -114,7 +121,7 @@ def test_graph_cli_reports_batch_results_in_file_order(
 
 
 def test_graph_cli_retries_both_roles_with_independent_limits(
-    graph_cli, monkeypatch, make_completion, generator_payload, tmp_path, capsys, caplog, api_error, retry_sleep,
+    graph_cli, monkeypatch, make_completion, generator_payload, tmp_path, capsys, api_error, retry_sleep,
 ):
     input_dir, _, _, sdk = graph_cli
     (input_dir / "1.txt").write_text("Document 1.", encoding="utf-8")
@@ -133,10 +140,9 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
         api_error(504), api_error(408), api_error(500), passed,
     ]
 
-    with caplog.at_level(logging.INFO):
-        assert main.main() == 0
+    assert main.main() == 0
 
-    output = capsys.readouterr().out
+    output, log = capsys.readouterr()
     assert json.loads(output)[0]["status"] == "DONE"
     assert json.loads(output)[0]["response"]["summary"] == "Corrected"
     assert [entry.kwargs["timeout"] for entry in sdk.call_args_list] == [75.5, 30] * 2
@@ -151,7 +157,7 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
 
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     raw_report = report_file.read_text(encoding="utf-8")
-    assert "Private API error" not in output + caplog.text + raw_report
+    assert "Private API error" not in output + log + raw_report
     report = json.loads(raw_report)
     assert (report["timeout_seconds"], report["judge"]["timeout_seconds"]) == (75.5, 30)
     document, = report["attempts"]
@@ -167,22 +173,28 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     checks = [s["metadata"] for s in document["history"] if s["node"].startswith("judge")]
     assert [(m["generation_number"], m["verdict"]) for m in checks] == [(1, "FAIL"), (2, "PASS")]
     assert all(json.loads(m["raw_response"])["verdict"] == m["verdict"] for m in checks)
-    lines = [line for line in caplog.messages if f'run_id={document["run_id"]}' in line]
-    calls = [dict(item.split("=", 1) for item in line.split()) for line in lines if "event=api_attempt" in line]
+    events = _events(log)
+    assert {e["run_id"] for e in events} == {document["run_id"]}
+    calls = [e for e in events if e["event"] == "api_attempt"]
     assert len(calls) == 16
-    assert [c["attempt"] for c in calls] == ["1", "2", "3", "4"] * 4
-    assert [c.get("retry_delay_seconds") for c in calls] == ["1", "2", "4", None] * 4
+    assert [c["attempt"] for c in calls] == [1, 2, 3, 4] * 4
+    assert [c["retry_delay_seconds"] for c in calls] == [1, 2, 4, None] * 4
     assert [c["status"] for c in calls] == ["error", "error", "error", "success"] * 4
-    assert [c["generation_number"] for c in calls] == ["1"] * 8 + ["2"] * 8
+    assert [c["generation_number"] for c in calls] == [1] * 8 + [2] * 8
     assert [c["role"] for c in calls] == (["generator"] * 4 + ["judge"] * 4) * 2
-    assert calls[0]["status_code"] == "503" and calls[0]["reason"] == "APIStatusError"
-    assert [calls[-1][key] for key in ("prompt_tokens", "completion_tokens", "reasoning_tokens")] == ["55", "8", "3"]
-    assert all("prompt_tokens" not in item for item in calls[:-1])
-    assert "judge_rejected" in caplog.text and "next_node=build_fallback" in caplog.text
-    assert "route=low_nli" in caplog.text and "route=forced_judge" in caplog.text
-    assert "status=succeeded" in lines[-1] and "public_status=DONE" in lines[-1]
-    assert "generator_calls=8" in lines[-1] and "judge_calls=8" in lines[-1]
-    assert all(value not in caplog.text for value in ("Document 1.", "Issue", "Corrected", "dummy-cli-key"))
+    assert calls[0]["status_code"] == 503 and calls[0]["reason"] == "APIStatusError"
+    assert calls[0]["retryable"] is True
+    assert [calls[-1][key] for key in ("prompt_tokens", "completion_tokens", "reasoning_tokens")] == [55, 8, 3]
+    assert all(item["prompt_tokens"] is None for item in calls[:-1])
+    nodes = [e for e in events if e["event"] == "node"]
+    assert any(n["error_kind"] == "judge_rejected" and n["next_node"] == "route_recovery" for n in nodes)
+    assert [(n["route"], n["next_node"]) for n in nodes if n["route"]] == [
+        ("low_nli", "judge"), ("correct_text", "build_fallback"), ("forced_judge", "judge_retry"),
+    ]
+    end = events[-1]
+    assert end["event"] == "run_finished" and end["status"] == "succeeded" and end["public_status"] == "DONE"
+    assert end["generator_calls"] == end["judge_calls"] == 8
+    assert all(value not in log for value in ("Document 1.", "Issue", "Corrected", "dummy-cli-key"))
     for node, calls, codes in [
         ("generate", 4, [503, 429, 502]), ("judge", 4, [504, 408, 500]),
         ("regenerate", 8, [503, 429, 502]), ("judge_retry", 8, [504, 408, 500]),
@@ -201,7 +213,7 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
 @pytest.mark.parametrize("role", ["generator", "judge"])
 @pytest.mark.parametrize("reason", ["empty_response", "no_choices", "truncated_response"])
 def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
-    role, reason, graph_cli, make_completion, generator_payload, tmp_path, capsys, caplog,
+    role, reason, graph_cli, make_completion, generator_payload, tmp_path, capsys,
 ):
     input_dir, _, _, sdk = graph_cli
     (input_dir / "1.txt").write_text("Document 1.", encoding="utf-8")
@@ -217,20 +229,21 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
 
     assert main.main() == 1
 
-    output = capsys.readouterr().out
+    output, log = capsys.readouterr()
     assert json.loads(output) == [
         {"status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None},
     ]
-    assert "Private partial response" not in output + caplog.text
-    assert f"{role}_format reason={reason}" in caplog.text
+    assert "Private partial response" not in output + log
+    events = _events(log)
+    assert any(e.get("error_kind") == f"{role}_format" and e["reason"] == reason for e in events)
     assert create.call_count == len(outcomes) + 2
     correction = create.call_args.kwargs["messages"][1]["content"]
     assert "Private partial response" not in correction
     assert '"previous_response"' not in correction
     if role == "judge":
         assert correction == create.call_args_list[-2].kwargs["messages"][1]["content"]
-        assert "outcome=retry_judge" in caplog.text
-        assert "judge_attempt=2" in caplog.text
+        assert any(e.get("outcome") == "retry_judge" for e in events)
+        assert any(e.get("judge_attempt") == 2 for e in events)
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     assert report["results"] == []
@@ -252,7 +265,7 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
 
 
 def test_graph_cli_logs_limits_without_echoing_model_data(
-    graph_cli, make_completion, generator_payload, capsys, caplog,
+    graph_cli, make_completion, generator_payload, capsys,
 ):
     input_dir, _, _, sdk = graph_cli
     for name in ("1.txt", "2.txt"):
@@ -263,10 +276,11 @@ def test_graph_cli_logs_limits_without_echoing_model_data(
 
     assert main.main() == 1
 
-    output = capsys.readouterr().out
-    assert "generator_format reason=word_limit field=summary limit=40 actual=41" in caplog.text
-    assert "generator_format reason=extra_forbidden" in caplog.text
-    assert "Private" not in output + caplog.text
+    output, log = capsys.readouterr()
+    failures = [e for e in _events(log) if e.get("error_kind") == "generator_format"]
+    assert [e["reason"] for e in failures] == ["word_limit"] * 2 + ["extra_forbidden"] * 2
+    assert all((e["field"], e["limit"], e["actual"]) == ("summary", 40, 41) for e in failures[:2])
+    assert "Private" not in output + log
     assert all(row["response"] is None for row in json.loads(output))
 
 
@@ -326,7 +340,7 @@ def test_blank_documents_do_not_create_runs_or_load_models(graph_cli, monkeypatc
     sdk.assert_not_called()
 
 
-def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys, caplog, monkeypatch):
+def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys, monkeypatch):
     input_dir, load_classifier, _, sdk = graph_cli
     monkeypatch.setenv("PIPELINE_DEBUG", "true")
     for number, text in enumerate(("First", "", "Last")):
@@ -334,7 +348,7 @@ def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys, capl
     load_classifier.side_effect = OSError("private location")
 
     assert main.main() == 1
-    output = capsys.readouterr().out
+    output, log = capsys.readouterr()
     pending = {
         "status": "PENDING", "message_for_user": "Ваш запрос в обработке [stage=setup, status=failed]",
         "response": None,
@@ -343,13 +357,13 @@ def test_classifier_load_failure_does_not_drop_documents(graph_cli, capsys, capl
         pending, {"status": "VALIDATION_ERROR", "message_for_user": "Входной текст не должен быть пустым",
                   "response": None}, pending,
     ]
-    assert "private location" not in output + caplog.text
+    assert "private location" not in output + log
     load_classifier.assert_called_once_with()
     sdk.assert_not_called()
 
 
 def test_debug_batch_keeps_failed_candidates_and_issues_private(
-    graph_cli, monkeypatch, capsys, caplog, tmp_path, make_completion,
+    graph_cli, monkeypatch, capsys, tmp_path, make_completion,
 ):
     input_dir, load_classifier, _, sdk = graph_cli
     monkeypatch.setenv("PIPELINE_DEBUG", "true")
@@ -367,7 +381,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     ]
 
     assert main.main() == 1
-    output = capsys.readouterr().out
+    output, log = capsys.readouterr()
     results = json.loads(output)
     assert [row["status"] for row in results] == ["VALIDATION_ERROR", "PENDING", "PENDING", "DONE"]
     assert [row["message_for_user"] for row in results] == [
@@ -380,7 +394,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     assert results[-1]["response"]["summary"] == "Accepted"
     for private in ("Hidden", "Rejected", "Private issue", "Document 1.", "UnicodeDecodeError", "dummy-cli-key"):
         assert private not in output
-    assert "Private issue" not in caplog.text
+    assert "Private issue" not in log
     load_classifier.assert_called_once_with()
     assert load_classifier.return_value.extract_features.call_count == 2
     assert create.call_count == 5
@@ -399,7 +413,7 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
 
 @pytest.mark.parametrize("failure", [401, 503, "execution"])
 def test_failed_run_logs_safe_reason_without_recording(
-    failure, graph_cli, api_error, monkeypatch, capsys, caplog, tmp_path,
+    failure, graph_cli, api_error, monkeypatch, capsys, tmp_path,
 ):
     input_dir, _, _, sdk = graph_cli
     monkeypatch.setattr(sys, "argv", ["main.py", "--graph", str(input_dir)])
@@ -407,27 +421,29 @@ def test_failed_run_logs_safe_reason_without_recording(
     (input_dir / "1.txt").write_text("Private input", encoding="utf-8")
     error = ValueError("Private dummy-cli-key") if failure == "execution" else api_error(failure)
     sdk.return_value.chat.completions.create.side_effect = error
-    with caplog.at_level(logging.INFO):
-        assert main.main() == 1
-    output = capsys.readouterr().out
+    assert main.main() == 1
+    output, log = capsys.readouterr()
     assert not (tmp_path / "experiments").exists()
-    assert "Private" not in output + caplog.text and "dummy-cli-key" not in output + caplog.text
+    assert "Private" not in output + log and "dummy-cli-key" not in output + log
     assert json.loads(output)[0]["response"] is None
     assert "stage=generate, status=failed" in output
-    end = caplog.messages[-1]
-    assert "status=failed" in end and "public_status=PENDING" in end and "last_node=generate" in end
+    end = _events(log)[-1]
+    assert end["event"] == "run_finished" and end["status"] == "failed"
+    assert end["public_status"] == "PENDING" and end["last_node"] == "generate"
     reason = "execution_error" if failure == "execution" else "generator_call"
-    assert f"failure_reason={reason}" in end
-    assert f"generator_calls={4 if failure == 503 else 1}" in end
+    assert end["failure_reason"] == reason
+    assert end["generator_calls"] == (4 if failure == 503 else 1)
 
 
-def test_graph_report_failure_does_not_log_exception_text(graph_cli, monkeypatch, caplog, make_completion):
+def test_graph_report_failure_does_not_log_exception_text(graph_cli, monkeypatch, capsys, make_completion):
     input_dir, _, _, sdk = graph_cli
     (input_dir / "1.txt").write_text("Document", encoding="utf-8")
     sdk.return_value.chat.completions.create.return_value = make_completion("invalid")
     monkeypatch.setattr(main, "write_report", Mock(side_effect=OSError("Private dummy-cli-key")))
     assert main.main() == 1
-    assert "OSError" in caplog.text and "Private" not in caplog.text
+    log = capsys.readouterr().err
+    assert any(e.get("error_type") == "OSError" for e in _events(log))
+    assert "Private" not in log
 
 
 def test_sdk_debug_and_api_error_cannot_expose_request_or_key(graph_cli, monkeypatch, caplog, capsys, tmp_path):
@@ -444,24 +460,26 @@ def test_sdk_debug_and_api_error_cannot_expose_request_or_key(graph_cli, monkeyp
         with caplog.at_level(logging.DEBUG), caplog.at_level(logging.DEBUG, logger="openai"):
             assert main.main() == 1
             assert logging.getLogger("openai").level == logging.DEBUG
-    output = capsys.readouterr().out
-    assert "Private" not in output + caplog.text
-    assert "status_code=401" in caplog.text
+    output, log = capsys.readouterr()
+    assert "Private" not in output + log + caplog.text
+    assert any(e.get("status_code") == 401 for e in _events(log))
     report, = (tmp_path / "experiments/local").iterdir()
-    assert "dummy-cli-key" not in output + caplog.text + report.read_text(encoding="utf-8")
+    assert "dummy-cli-key" not in output + log + caplog.text + report.read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("success", [True, False])
 def test_progress_is_visible_during_requests_backoff_and_next_node(
-    graph_cli, make_completion, generator_payload, api_error, retry_sleep, caplog, monkeypatch, success,
+    graph_cli, make_completion, generator_payload, api_error, retry_sleep, monkeypatch, success,
 ):
     directory, _, _, sdk = graph_cli
     (directory / "1.txt").write_text("Document", encoding="utf-8")
     observed = {}
 
+    stream = StringIO()
+    monkeypatch.setattr(sys, "stderr", stream)
+
     def events():
-        return [dict(pair.split("=", 1) for pair in line.split())
-                for line in caplog.messages if line.startswith("event=")]
+        return _events(stream.getvalue())
 
     def respond(**kwargs):
         observed[f"request{create.call_count}"] = events()
@@ -487,8 +505,8 @@ def test_progress_is_visible_during_requests_backoff_and_next_node(
     assert observed["request1"][-1]["node"] == "generate"
     assert observed["sleep"] == observed["request2"]
     attempt = observed["sleep"][-1]
-    assert attempt["event"] == "api_attempt" and attempt["retry_delay_seconds"] == "1"
-    assert attempt["status_code"] == "503" and attempt["attempt"] == "1"
+    assert attempt["event"] == "api_attempt" and attempt["retry_delay_seconds"] == 1
+    assert attempt["status_code"] == 503 and attempt["attempt"] == 1
     if success:
         assert [(item["event"], item["node"]) for item in observed["validate"][-3:]] == [
             ("api_attempt", "generate"), ("node", "generate"), ("node_started", "validate"),
@@ -496,6 +514,7 @@ def test_progress_is_visible_during_requests_backoff_and_next_node(
     else:
         assert events()[-2]["error_type"] == "ValueError"
         assert events()[-2]["outcome"] == "failed"
+        assert events()[-2]["next_node"] is None
     assert all(e["event"] != "run_finished" for history in observed.values() for e in history)
     assert events()[-1]["event"] == "run_finished"
     assert len({e["run_id"] for e in events()}) == 1
@@ -511,7 +530,7 @@ class UnexpectedFailure(Exception):
 
 
 @pytest.mark.parametrize("stage", ["setup", "build_pipeline"])
-def test_unexpected_setup_failure_is_logged_once_and_cached(graph_cli, monkeypatch, caplog, capsys, stage):
+def test_unexpected_setup_failure_is_logged_once_and_cached(graph_cli, monkeypatch, capsys, stage):
     directory, load, _, sdk = graph_cli
     for index, source in enumerate(["Private first", " ", "Private last"]):
         (directory / f"{index}.txt").write_text(source, encoding="utf-8")
@@ -532,14 +551,14 @@ def test_unexpected_setup_failure_is_logged_once_and_cached(graph_cli, monkeypat
     load.assert_called_once()
     target.assert_called_once()
     sdk.assert_not_called()
-    assert caplog.text.count("UnexpectedFailure") == 1
-    assert f"stage={stage} error_type=UnexpectedFailure outcome=failed document=1" in caplog.text
-    assert "Private" not in output.out + output.err + caplog.text
+    failure, = [e for e in _events(output.err) if e.get("error_type") == "UnexpectedFailure"]
+    assert failure["stage"] == stage and failure["outcome"] == "failed" and failure["document"] == 1
+    assert "Private" not in output.out + output.err
 
 
 @pytest.mark.parametrize("node", ["extract", "generate", None], ids=["first", "middle", "final"])
 def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
-    graph_cli, monkeypatch, caplog, capsys, make_completion, generator_payload, tmp_path, node,
+    graph_cli, monkeypatch, capsys, make_completion, generator_payload, tmp_path, node,
 ):
     directory, _, _, sdk = graph_cli
     for index in range(3):
@@ -566,22 +585,23 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
     assert rows[1]["response"] is None
     assert "stage=snapshot_save, status=failed" in rows[1]["message_for_user"]
     assert create.call_count == (3 if node is None else 2)
-    assert "Private" not in output.out + output.err + caplog.text
-    assert caplog.text.count("event=run_finished") == 3
-    failure, = [line for line in caplog.messages if "UnexpectedFailure" in line]
-    assert "stage=snapshot_save" in failure and "status=failed" in failure
-    assert f"last_node={node or 'self_check'}" in failure
+    assert "Private" not in output.out + output.err
+    events = _events(output.err)
+    assert sum(e["event"] == "run_finished" for e in events) == 3
+    failure, = [e for e in events if e.get("error_type") == "UnexpectedFailure"]
+    assert failure["stage"] == "snapshot_save" and failure["status"] == "failed"
+    assert failure["last_node"] == (node or "self_check")
     report_file, = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     attempt = report["attempts"][1]
-    assert attempt["run_id"] in failure
+    assert attempt["run_id"] == failure["run_id"]
     assert attempt["result"] is None and attempt["status"] == "failed"
     assert len(report["results"]) == 2
 
 
 @pytest.mark.parametrize("stage", ["report_create", "report_write"])
 def test_report_failure_keeps_all_accepted_results(
-    graph_cli, monkeypatch, capsys, caplog, make_completion, generator_payload, stage, tmp_path,
+    graph_cli, monkeypatch, capsys, make_completion, generator_payload, stage, tmp_path,
 ):
     directory, _, _, sdk = graph_cli
     for index in range(2):
@@ -606,22 +626,24 @@ def test_report_failure_keeps_all_accepted_results(
     output = capsys.readouterr()
     rows = json.loads(output.out)
     assert [row["response"]["summary"] for row in rows] == ["0", "1"]
-    assert caplog.text.count("UnexpectedFailure") == 1
-    assert f"stage={stage} error_type=UnexpectedFailure" in caplog.text
-    assert "Private" not in output.out + output.err + caplog.text
+    error, = [e for e in _events(output.err) if e.get("error_type") == "UnexpectedFailure"]
+    assert error["stage"] == stage
+    assert "Private" not in output.out + output.err
     if stage == "report_write":
         report_file, = (tmp_path / "experiments/local").iterdir()
         report = json.loads(report_file.read_text(encoding="utf-8"))
         assert report["results"] == [row["response"] for row in rows]
 
 
-def test_cli_boundary_logs_only_the_class(graph_cli, monkeypatch, caplog, capsys):
+def test_cli_boundary_logs_only_the_class(graph_cli, monkeypatch, capsys):
     directory, _, _, _ = graph_cli
     (directory / "1.txt").write_text("Private", encoding="utf-8")
     monkeypatch.setattr(main, "run_local_graph", Mock(side_effect=UnexpectedFailure("Private")))
     assert main.main() == 1
-    assert "stage=cli error_type=UnexpectedFailure" in caplog.text
-    assert "Private" not in caplog.text + capsys.readouterr().err
+    log = capsys.readouterr().err
+    error, = _events(log)
+    assert error["stage"] == "cli" and error["error_type"] == "UnexpectedFailure"
+    assert "Private" not in log
 
 
 @pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
@@ -649,6 +671,9 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
     if configured:
         monkeypatch.setenv("PIPELINE_LOG_FILE", "logs/граф.log")
     initial_handlers = pipeline_logging.logger.handlers.copy()
+    initial_propagate = pipeline_logging.logger.propagate
+    monkeypatch.setattr(logging.getLogger(), "handlers", [logging.StreamHandler()])
+    fields = {"notes": ["строка 1\nстрока 2", None], "valid": False}
     live = []
     handlers = []
 
@@ -660,6 +685,7 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
             live.append(path.read_text(encoding="utf-8"))
             handlers.extend(h for h in pipeline_logging.logger.handlers if isinstance(h, logging.FileHandler))
         if create.call_count == 1:
+            pipeline_logging.log_event(logging.INFO, event="example", details=fields)
             raise ОшибкаКлиента("Private dummy-cli-key")
         return make_completion(json.dumps(generator_payload))
 
@@ -670,18 +696,28 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
         assert main.main() == code
         output = capsys.readouterr()
         assert json.loads(output.out)[0]["status"] == ("PENDING" if code else "DONE")
-        assert output.err.count("event=run_finished") == 1
-        assert output.err.count("event=api_attempt") == 1
+        events = _events(output.err)
+        assert sum(e["event"] == "run_finished" for e in events) == 1
+        assert sum(e["event"] == "api_attempt" for e in events) == 1
+        for event in events:
+            timestamp = datetime.fromisoformat(event["time"])
+            assert timestamp.tzinfo == UTC and timestamp.isoformat(timespec="milliseconds") == event["time"]
+            assert event["logger"] == pipeline_logging.logger.name and event["level"] in {"INFO", "WARNING", "ERROR"}
+        if code:
+            example, = [e for e in events if e["event"] == "example"]
+            assert example["details"] == fields
+            assert "строка 1" in output.err and "ОшибкаКлиента" in output.err
         assert "Private" not in output.err and "dummy-cli-key" not in output.err
         assert generator_payload["summary"] not in output.err
         assert pipeline_logging.logger.handlers == initial_handlers
+        assert pipeline_logging.logger.propagate == initial_propagate
         if configured:
             assert live[-1].startswith(logs)
-            assert "event=node_started" in live[-1].splitlines()[-1]
-            assert "node=generate" in live[-1].splitlines()[-1]
+            last = _events(live[-1])[-1]
+            assert last["event"] == "node_started" and last["node"] == "generate"
             logs += output.err
             assert path.read_text(encoding="utf-8") == logs
-            assert "error_type=ОшибкаКлиента" in logs
+            assert any(e.get("error_type") == "ОшибкаКлиента" for e in _events(logs))
             assert handlers[-1].stream is None
         else:
             assert not path.parent.exists()
@@ -709,8 +745,10 @@ def test_unavailable_log_file_is_nonfatal_and_does_not_print_tracebacks(
 
     output = capsys.readouterr()
     assert json.loads(output.out)[0]["status"] == "DONE"
-    assert output.err.count(f"stage={stage} ") == 1
-    assert output.err.count("event=run_finished") == 1
+    events = _events(output.err)
+    error, = [e for e in events if e["event"] == "error"]
+    assert error["stage"] == stage and error["level"] == "ERROR"
+    assert sum(e["event"] == "run_finished" for e in events) == 1
     assert "Traceback" not in output.err and "Private" not in output.err
     if stage == "log_write":
         stream.write.assert_called_once()
@@ -743,9 +781,11 @@ def test_duplicate_key_and_judge_data_are_private_in_both_logs_and_debug(
     assert "stage=revalidate" in rows[1]["message_for_user"]
     logs = path.read_text(encoding="utf-8")
     assert logs == output.err
-    assert "completion_tokens=21" in logs and "prompt_tokens=" not in logs
+    events = _events(logs)
+    calls = [e for e in events if e["event"] == "api_attempt"]
+    assert calls[0]["completion_tokens"] == 21 and all(c["prompt_tokens"] is None for c in calls)
     for role in ("judge", "generator"):
-        assert logs.count(f"error_kind={role}_format reason=duplicate_key") == 2
+        assert sum(e.get("error_kind") == f"{role}_format" and e["reason"] == "duplicate_key" for e in events) == 2
     for secret in ("Private", "Document", "dummy-cli-key", "<user_input>"):
         assert secret not in logs + output.out
     assert "PrivateKey" not in create.call_args.kwargs["messages"][1]["content"]

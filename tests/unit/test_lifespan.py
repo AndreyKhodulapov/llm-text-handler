@@ -1,4 +1,5 @@
 import asyncio
+import json
 from threading import get_ident
 from unittest.mock import AsyncMock, Mock
 
@@ -68,8 +69,13 @@ def test_lifespan_starts_once_and_cleans_up_after_error(startup, tmp_path):
     assert queue == QueueSettings(workers=3, queue_size=7)
     startup.service.return_value.stop.assert_awaited_once_with()
     assert not hasattr(app.state, "run_service")
-    log = (tmp_path / "pipeline.log").read_text()
-    assert "event=ready" in log and "event=stopped" in log and "private" not in log
+    log = (tmp_path / "pipeline.log").read_text(encoding="utf-8")
+    events = [json.loads(line) for line in log.splitlines()]
+    assert [e["event"] for e in events] == [
+        "startup", "classifier_loading", "classifier_ready", "ready", "shutdown", "stopped",
+    ]
+    assert events[3]["workers"] == 3 and events[3]["queue_size"] == 7
+    assert "private" not in log
 
 
 @pytest.mark.parametrize("stage", ["settings", "documents", "hub", "llm", "load", "classify", "graph"])
@@ -96,8 +102,10 @@ def test_startup_failure_prevents_serving(startup, stage, monkeypatch, tmp_path)
         startup.load.assert_not_called()
     startup.service.assert_not_called()
     assert not hasattr(app.state, "run_service")
-    log = (tmp_path / "pipeline.log").read_text()
-    assert "event=error" in log and "event=ready" not in log and "private" not in log
+    log = (tmp_path / "pipeline.log").read_text(encoding="utf-8")
+    events = [json.loads(line) for line in log.splitlines()]
+    assert events[-1]["event"] == "error" and events[-1]["outcome"] == "failed"
+    assert all(e["event"] != "ready" for e in events) and "private" not in log
 
 
 def test_service_supports_two_providers(startup, monkeypatch):

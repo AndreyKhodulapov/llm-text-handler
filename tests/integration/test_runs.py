@@ -30,7 +30,8 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
     monkeypatch.setattr(main, "load_dotenv", Mock())
     monkeypatch.setattr("huggingface_hub.constants.HF_HUB_CACHE", str(tmp_path / "hub"))
     for key, value in {
-        "DOCUMENTS_DIR": str(tmp_path / "documents"), "PIPELINE_LOG_FILE": "", "PIPELINE_DEBUG": "true",
+        "DOCUMENTS_DIR": str(tmp_path / "documents"), "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
+        "PIPELINE_DEBUG": "true",
         "LLM_BASE_URL": "http://localhost:11434/v1", "LLM_MODEL": "generator", "LLM_API_KEY": "unused",
         "JUDGE_BASE_URL": "http://localhost:11434/v1", "JUDGE_MODEL": "judge", "JUDGE_API_KEY": "unused",
         "SELF_CHECK_THRESHOLD": "0.5", "RUN_WORKERS": "1", "RUN_QUEUE_SIZE": "1",
@@ -49,6 +50,11 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
                 yield client
         run.assert_called_once()
         generator.complete.assert_called_once()
+        log = (tmp_path / "pipeline.log").read_text(encoding="utf-8")
+        events = [json.loads(line) for line in log.splitlines()]
+        queued, = [e for e in events if e["event"] == "run_queued"]
+        finished, = [e for e in events if e["event"] == "run_finished"]
+        assert queued["run_id"] == finished["run_id"]
 
 
 async def submit(client, source_text):
@@ -101,7 +107,7 @@ async def test_retry_final_write_without_replaying_graph(client, store, source_t
 
 
 @pytest.mark.anyio
-async def test_read_outage_preserves_saved_result(client, store, source_text, monkeypatch):
+async def test_read_outage_preserves_saved_result(client, store, source_text, monkeypatch, tmp_path):
     saved = Event()
     save = store.save_snapshot
 
@@ -121,6 +127,13 @@ async def test_read_outage_preserves_saved_result(client, store, source_text, mo
         response = await client.get(f"/v1/request/owner/{run_id}")
         assert response.status_code == 503
         assert response.json() == {"detail": "Не удалось выполнить запрос. Попробуйте позже."}
+        log = (tmp_path / "pipeline.log").read_text(encoding="utf-8")
+        events = [json.loads(line) for line in log.splitlines()]
+        error, = [e for e in events if e["event"] == "http_error"]
+        assert error["request_id"] == response.headers["X-Request-ID"] and error["status_code"] == 503
+        assert error["route"].endswith("/request/{user_name}/{run_id}")
+        queued, = [e for e in events if e["event"] == "run_queued"]
+        assert queued["run_id"] == str(run_id)
 
     response = await client.get(f"/v1/request/owner/{run_id}")
     assert response.status_code == 200

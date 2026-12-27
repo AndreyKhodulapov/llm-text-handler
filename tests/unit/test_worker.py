@@ -53,7 +53,9 @@ def test_read_failure_before_first_node_retries_only_failed_snapshot(monkeypatch
     public = failed.to_response(debug=True)
     assert public.status == "PENDING" and public.response is None
     assert public.message_for_user.endswith("[stage=read_document, status=failed]")
-    assert str(context.run_id) in caplog.text and "Private text" not in caplog.text
+    finished, = [r.fields for r in caplog.records if r.getMessage() == "run_finished"]
+    assert finished["run_id"] == context.run_id and finished["error_type"] == error.__name__
+    assert "Private text" not in caplog.text + repr(finished)
 
 
 def test_worker_continues_after_unexpected_error(monkeypatch, caplog):
@@ -73,4 +75,6 @@ def test_worker_continues_after_unexpected_error(monkeypatch, caplog):
 
     asyncio.run(run())
     assert [call.args[0] for call in process.call_args_list] == [first, second]
-    assert str(first) in caplog.text and "Private error" not in caplog.text
+    failure, = [r.fields for r in caplog.records if r.getMessage() == "worker_error"]
+    assert failure == {"run_id": first, "error_type": "RuntimeError"}
+    assert "Private error" not in caplog.text + repr(failure)

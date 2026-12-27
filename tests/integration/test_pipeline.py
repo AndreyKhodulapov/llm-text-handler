@@ -1,5 +1,4 @@
 import json
-import logging
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from unittest.mock import Mock, call
@@ -9,6 +8,7 @@ from httpx import Request
 from openai import APITimeoutError
 
 from app.core.errors import ModelResponseError
+from app.core.pipeline_logging import graph_logging
 from app.graph.executor import execute_graph
 from app.graph.graph import END
 from app.graph.pipeline import build_pipeline
@@ -512,7 +512,7 @@ def test_blank_document_stops_at_extract_before_model_calls(make_classifier, gra
 
 
 def test_parallel_runs_keep_results_and_failures_separate(
-    make_classifier, make_client, graph_threshold, api_error, retry_sleep, caplog,
+    make_classifier, make_client, graph_threshold, api_error, retry_sleep, capsys,
 ):
     texts = ("Document one.", "Document two.", "Document three.")
     barrier = Barrier(len(texts), timeout=5)
@@ -545,9 +545,12 @@ def test_parallel_runs_keep_results_and_failures_separate(
         execute_graph(graph, state, store)
         return state
 
-    with caplog.at_level(logging.INFO), ThreadPoolExecutor(max_workers=len(texts)) as pool:
+    with graph_logging(None), ThreadPoolExecutor(max_workers=len(texts)) as pool:
         states = list(pool.map(run, enumerate(texts)))
 
+    log = capsys.readouterr().err
+    events = [json.loads(line) for line in log.splitlines()]
+    assert {e["run_id"] for e in events} == {str(state.context.run_id) for state in states}
     assert len({state.context.run_id for state in states}) == len(texts)
     assert [state.stop_reason for state in states] == ["completed", "error", "completed"]
     assert [(state.generation_calls, state.judge_calls) for state in states] == [(1, 0), (2, 0), (2, 1)]
@@ -559,15 +562,15 @@ def test_parallel_runs_keep_results_and_failures_separate(
     ]
     for index, (state, status) in enumerate(zip(states, ["succeeded", "failed", "succeeded"], strict=True)):
         run_id = state.context.run_id
-        lines = [line for line in caplog.messages if f"run_id={run_id}" in line]
-        nodes = [dict(pair.split("=", 1) for pair in line.split()) for line in lines if "event=node " in line]
+        run_events = [e for e in events if e["run_id"] == str(run_id)]
+        nodes = [e for e in run_events if e["event"] == "node"]
         assert [item["node"] for item in nodes] == [step.node for step in state.history]
         for item, step in zip(nodes, state.history, strict=True):
-            assert float(item["duration_ms"]) >= 0 and item["outcome"]
+            assert item["duration_ms"] >= 0 and item["outcome"]
             assert item["transition_reason"] == step.transition_reason
-            assert item["next_node"] == (step.next_node or "none")
-        assert sum("event=api_attempt" in line for line in lines) == state.generation_calls + state.judge_calls
-        assert f"status={status}" in lines[-1]
+            assert item["next_node"] == step.next_node
+        assert sum(e["event"] == "api_attempt" for e in run_events) == state.generation_calls + state.judge_calls
+        assert run_events[-1]["event"] == "run_finished" and run_events[-1]["status"] == status
         snapshot = store.get(run_id, user_id=f"user-{index}")
         assert snapshot.status == status
         assert snapshot.to_response().status == ("PENDING" if index == 1 else "DONE")
@@ -575,7 +578,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
         assert snapshot.result == state.result
         assert snapshot.history == tuple(state.history)
         assert store.get(run_id, user_id=f"user-{(index + 1) % len(states)}") is None
-    assert all(text not in caplog.text for text in (*texts, "invalid JSON", "Private API error"))
-    assert "prompt_tokens=10" in caplog.text and "completion_tokens=5" in caplog.text
+    assert all(text not in log for text in (*texts, "invalid JSON", "Private API error"))
+    assert any(e.get("prompt_tokens") == 10 and e["completion_tokens"] == 5 for e in events)
     judge.complete.assert_called_once()
     assert json.loads(judge.complete.call_args.args[1])["source"] == texts[2]
