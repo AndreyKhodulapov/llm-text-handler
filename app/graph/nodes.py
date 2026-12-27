@@ -6,9 +6,9 @@ from app.graph.extraction import ExtractedMeaning, validate_input
 from app.graph.prompts import build_fallback_prompt, judge_retry_hint
 from app.graph.routing import InstructionLanguage, select_example
 from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
-from app.graph.self_check import JUDGE_INSTRUCTIONS, evaluate_nli, judge_input
+from app.graph.self_check import JUDGE_INSTRUCTIONS, judge_input
 from app.graph.state import GenerationClient, PipelineState
-from app.models.classifier import DocumentClassifier, NLIPairTooLongError, decide
+from app.models.classifier import DocumentClassifier, decide
 
 
 def extract(state: PipelineState, *, classifier: DocumentClassifier) -> None:
@@ -61,9 +61,8 @@ def build_fallback(state: PipelineState) -> None:
     state.raw_response = None
     state.candidate = None
     state.self_check = None
-    state.needs_judge = False
-    state.step_metadata.update(generation_number=state.generation_number, force_judge=state.force_judge)
-    state.step_result = f"generation={state.generation_number}, force_judge={state.force_judge}"
+    state.step_metadata["generation_number"] = state.generation_number
+    state.step_result = f"generation={state.generation_number}"
 
 
 def _generator_failure(state: PipelineState, error: ModelResponseError) -> None:
@@ -110,32 +109,7 @@ def validate(state: PipelineState) -> None:
     state.step_result = "Проверены пять полей"
 
 
-def self_check(state: PipelineState, *, classifier: DocumentClassifier, threshold: float) -> None:
-    state.step_metadata["generation_number"] = state.generation_number
-    if state.extracted is None or state.candidate is None:
-        raise ValueError("Для проверки нужны исходный текст и результат.")
-    try:
-        nli = evaluate_nli(
-            state.extracted.text, state.candidate, entailment=classifier.entailment, threshold=threshold
-        )
-    except NLIPairTooLongError:
-        state.needs_judge = True
-        state.step_metadata["route"] = "nli_too_long"
-        state.step_result = "nli_too_long, needs_judge=True"
-        return
-    state.needs_judge = state.force_judge or nli.needs_judge
-    state.step_metadata.update(
-        entailment=nli.scores, min_entailment=nli.min_entailment, threshold=nli.threshold,
-        route="forced_judge" if state.force_judge else "low_nli" if nli.needs_judge else "nli_pass",
-    )
-    state.step_result = (
-        f"min_entailment={nli.min_entailment}, threshold={nli.threshold}, needs_judge={state.needs_judge}"
-    )
-    if not state.needs_judge:
-        state.result = state.candidate
-
-
-def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient]) -> None:
+def self_check(state: PipelineState, *, client_factory: Callable[[], GenerationClient]) -> None:
     if state.extracted is None or state.candidate is None:
         raise ValueError("Для Judge нужны исходный текст и результат.")
     payload = judge_input(state.extracted.text, state.candidate)
@@ -159,13 +133,13 @@ def judge(state: PipelineState, *, client_factory: Callable[[], GenerationClient
         return
     state.self_check = check
     state.step_metadata.update(check.model_dump())
-    if check.verdict == "FAIL":
+    if check.verdict == "PASS":
+        state.result = state.candidate
+    else:
         state.step_metadata["error_kind"] = "judge_rejected"
         if not state.can_correct:
             raise ValueError("Judge отклонил ответ.")
         state.correction_feedback = check
-    else:
-        state.result = state.candidate
     state.step_result = f"{check.verdict}, calls={state.judge_calls}, issues={len(check.issues)}"
 
 

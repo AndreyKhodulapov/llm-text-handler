@@ -57,7 +57,6 @@ class PipelineState:
     raw_response: str | None = None
     candidate: StructuredTextResult | None = None
     result: StructuredTextResult | None = None
-    needs_judge: bool = False
     self_check: JudgeResult | None = None
     generation_calls: int = 0
     judge_calls: int = 0
@@ -66,10 +65,6 @@ class PipelineState:
     @property
     def can_correct(self) -> bool:
         return self.instruction_language == "ru" and self.generation_number == 1
-
-    @property
-    def force_judge(self) -> bool:
-        return isinstance(self.correction_feedback, JudgeResult)
 
     @property
     def can_retry_judge(self) -> bool:

@@ -56,7 +56,7 @@ def labels():
 
 @pytest.fixture
 def make_classifier(labels):
-    def make(*, scores=None):
+    def make():
         classifier = Mock(spec_set=DocumentClassifier)
         classifier.classify.return_value = labels
         classifier.extract_features.side_effect = lambda text: SemanticProfile(
@@ -64,8 +64,6 @@ def make_classifier(labels):
             intent=LabeledLogits(tuple(INTENT_HYPOTHESES), torch.tensor([0., 0., 0., 0., 2.])),
             sentiment=LabeledLogits(("neutral", "positive", "negative"), torch.tensor([2., 0., 0.])),
         )
-        classifier.entailment.return_value = 0.9
-        classifier.entailment.side_effect = scores
         return classifier
 
     return make
@@ -100,10 +98,3 @@ def make_completion():
         return SimpleNamespace(id="test-completion", model=model, choices=[choice], usage=None)
 
     return make
-
-
-@pytest.fixture
-def graph_threshold(monkeypatch):
-    threshold = 0.5
-    monkeypatch.setenv("SELF_CHECK_THRESHOLD", str(threshold))
-    return threshold

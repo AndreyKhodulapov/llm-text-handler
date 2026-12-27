@@ -152,7 +152,8 @@ def log_node(run_id: UUID, step: StepTrace) -> None:
     else:
         level, outcome = logging.INFO, "success"
     log_event(
-        level, event="node", run_id=run_id, node=step.node, generation_number=meta.get("generation_number"),
+        level, event="node", run_id=run_id, node=step.node, role=meta.get("role"),
+        generation_number=meta.get("generation_number"),
         judge_attempt=meta.get("judge_attempt"), duration_ms=round(step.duration_ms, 3),
         outcome=outcome,
         stage=step.error_stage, error_type=step.error_type, error_kind=kind,
@@ -160,7 +161,6 @@ def log_node(run_id: UUID, step: StepTrace) -> None:
         limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
         retryable=meta.get("retryable"), verdict=meta.get("verdict"), issues=meta.get("issues"),
         route=meta.get("route"),
-        min_entailment=meta.get("min_entailment"), threshold=meta.get("threshold"),
         transition_reason=step.transition_reason, next_node=step.next_node,
     )
 

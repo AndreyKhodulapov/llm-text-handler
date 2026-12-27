@@ -15,13 +15,15 @@ from app.core import pipeline_logging
 from app.graph import nodes
 from experiments import main
 
+PASS = '{"verdict":"PASS","issues":[]}'
+
 
 def _events(log: str) -> list[dict]:
     return [json.loads(line) for line in log.splitlines()]
 
 
 @pytest.fixture
-def graph_cli(tmp_path, monkeypatch, make_classifier, graph_threshold):
+def graph_cli(tmp_path, monkeypatch, make_classifier):
     input_dir = tmp_path / "documents"
     input_dir.mkdir()
     monkeypatch.setattr(sys, "argv", ["main.py", "--graph", "--record", "local", str(input_dir)])
@@ -36,9 +38,7 @@ def graph_cli(tmp_path, monkeypatch, make_classifier, graph_threshold):
     monkeypatch.setenv("LLM_MODEL", "test-generator")
     monkeypatch.setenv("LLM_API_KEY", "dummy-cli-key")
     monkeypatch.setenv("JUDGE_MODEL", "test-judge")
-    classifier = make_classifier()
-    classifier.entailment.side_effect = lambda source, claim: 0.4 if source == "Document 1." else 0.9
-    load_classifier = Mock(return_value=classifier)
+    load_classifier = Mock(return_value=make_classifier())
     monkeypatch.setattr(main.DocumentClassifier, "load", load_classifier)
     sdk = Mock()
     monkeypatch.setattr("app.models.llm_client.OpenAI", sdk)
@@ -56,8 +56,9 @@ def test_graph_cli_reports_batch_results_in_file_order(
     def respond(*, model, messages, **kwargs):
         prompt = messages[1]["content"]
         if model == "test-judge":
-            assert json.loads(prompt)["source"] == "Document 1."
-            content = '{"verdict":"PASS","issues":[]}'
+            payload = json.loads(prompt)
+            assert payload["source"] == payload["result"]["summary"]
+            content = PASS
         else:
             source = prompt.split("<user_input>\n", 1)[1].split("\n</user_input>", 1)[0]
             content = json.dumps({"summary": source, "key_points": ["first", "second", "third"],
@@ -93,7 +94,8 @@ def test_graph_cli_reports_batch_results_in_file_order(
     ]
     load_classifier.assert_called_once_with()
     load_dotenv.assert_called_once_with(tmp_path / ".env")
-    expected_models = ["test-generator", "test-judge"] + ["test-generator"] * (3 if mixed_batch else 2)
+    pair = ["test-generator", "test-judge"]
+    expected_models = pair + (["test-generator"] * 2 if mixed_batch else pair) + pair
     assert [entry.kwargs["model"] for entry in create.call_args_list] == expected_models
 
     (report_file,) = (tmp_path / "experiments/local").iterdir()
@@ -109,12 +111,15 @@ def test_graph_cli_reports_batch_results_in_file_order(
     assert [attempt["file"] for attempt in attempts] == ["1.txt", "2.txt", "3.txt"]
     assert len({attempt["run_id"] for attempt in attempts}) == 3
     assert [(attempt["calls"], attempt["judge_calls"]) for attempt in attempts] == [
-        (1, 1), (2 if mixed_batch else 1, 0), (1, 0),
+        (1, 1), (2, 0) if mixed_batch else (1, 1), (1, 1),
     ]
     assert [attempt["stop_reason"] for attempt in attempts] == [
         "completed", "error" if mixed_batch else "completed", "completed",
     ]
-    assert attempts[0]["history"][-1]["metadata"]["verdict"] == "PASS"
+    for attempt in attempts:
+        if attempt["result"] is not None:
+            last = attempt["history"][-1]
+            assert last["node"] == "self_check" and last["metadata"]["verdict"] == "PASS"
     assert attempts[0]["prepared"]["classification"]["category"] == "meeting"
     if mixed_batch:
         failed = attempts[1]
@@ -131,7 +136,7 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     monkeypatch.setenv("LLM_TIMEOUT_SECONDS", "75.5")
     monkeypatch.setenv("JUDGE_TIMEOUT_SECONDS", "30")
     create = sdk.return_value.chat.completions.create
-    passed = make_completion('{"verdict":"PASS","issues":[]}')
+    passed = make_completion(PASS)
     passed.usage = Mock()
     passed.usage.model_dump.return_value = {"prompt_tokens": 55, "completion_tokens": 8}
     passed.usage.completion_tokens_details.reasoning_tokens = 3
@@ -173,7 +178,7 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     assert second["prepared"] == document["prepared"]
     assert second["raw_response"] == document["raw_response"]
     assert json.loads(second["raw_response"])["summary"] == "Corrected"
-    checks = [s["metadata"] for s in document["history"] if s["node"].startswith("judge")]
+    checks = [s["metadata"] for s in document["history"] if s["metadata"].get("role") == "judge"]
     assert [(m["generation_number"], m["verdict"]) for m in checks] == [(1, "FAIL"), (2, "PASS")]
     assert all(json.loads(m["raw_response"])["verdict"] == m["verdict"] for m in checks)
     events = _events(log)
@@ -203,19 +208,21 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     assert all(item["prompt_tokens"] is None for item in calls[:-1])
     nodes = [e for e in events if e["event"] == "node"]
     assert any(n["error_kind"] == "judge_rejected" and n["next_node"] == "route_recovery" for n in nodes)
+    assert [n["node"] for n in nodes if n["role"] == "judge"] == ["self_check", "self_check_retry"]
+    assert all("min_entailment" not in n and "threshold" not in n for n in nodes)
     assert [(n["generation_number"], n["verdict"], n["issues"]) for n in nodes if n["verdict"]] == [
         (1, "FAIL", ["Issue"]), (2, "PASS", []),
     ]
     assert [(n["route"], n["next_node"]) for n in nodes if n["route"]] == [
-        ("low_nli", "judge"), ("correct_text", "build_fallback"), ("forced_judge", "judge_retry"),
+        ("correct_text", "build_fallback"),
     ]
     end = events[-1]
     assert end["event"] == "run_finished" and end["status"] == "succeeded" and end["public_status"] == "DONE"
     assert end["generator_calls"] == end["judge_calls"] == 8
     assert all(value not in log for value in ("Document 1.", "<user_input>", "dummy-cli-key", "Authorization"))
     for node, calls, codes in [
-        ("generate", 4, [503, 429, 502]), ("judge", 4, [504, 408, 500]),
-        ("regenerate", 8, [503, 429, 502]), ("judge_retry", 8, [504, 408, 500]),
+        ("generate", 4, [503, 429, 502]), ("self_check", 4, [504, 408, 500]),
+        ("regenerate", 8, [503, 429, 502]), ("self_check_retry", 8, [504, 408, 500]),
     ]:
         metadata = next(step["metadata"] for step in document["history"] if step["node"] == node)
         assert metadata["calls"] == calls
@@ -223,7 +230,7 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
         assert [item["status_code"] for item in attempts[:-1]] == codes
         assert [item["retry_delay_seconds"] for item in attempts[:-1]] == [1, 2, 4]
         success = {"attempt": 4, "status": "success"}
-        if node == "judge_retry":
+        if node == "self_check_retry":
             success["usage"] = {"prompt_tokens": 55, "completion_tokens": 8, "reasoning_tokens": 3}
         assert attempts[-1] == success
 
@@ -410,6 +417,7 @@ def test_batch_keeps_failed_candidates_and_issues_private(
         make_completion('{"summary":"Hidden again","key_points":["a","b","c"],"helpful_response":"Rejected"}'),
         make_completion('{"verdict":"FAIL","issues":["Private issue"]}'),
         make_completion('{"summary":"Accepted","key_points":["a","b","c"],"helpful_response":"Ready"}'),
+        make_completion(PASS),
     ]
 
     assert main.main() == 1
@@ -430,7 +438,7 @@ def test_batch_keeps_failed_candidates_and_issues_private(
     assert [e["issues"] for e in rejected_nodes] == [["Private issue"]] * 2
     load_classifier.assert_called_once_with()
     assert load_classifier.return_value.extract_features.call_count == 2
-    assert create.call_count == 5
+    assert create.call_count == 6
     (report_file,) = (tmp_path / "experiments/local").iterdir()
     report = json.loads(report_file.read_text(encoding="utf-8"))
     assert report["results"] == [results[-1]["response"]]
@@ -439,7 +447,7 @@ def test_batch_keeps_failed_candidates_and_issues_private(
         assert "run_id" not in attempt
         assert attempt["calls"] == attempt["judge_calls"] == 0
     assert rejected["result"] is None
-    assert rejected["failure_reason"] == "judge_rejected" and rejected["last_node"] == "judge_retry"
+    assert rejected["failure_reason"] == "judge_rejected" and rejected["last_node"] == "self_check_retry"
     assert rejected["history"][-1]["metadata"]["issues"] == ["Private issue"]
     assert accepted["stop_reason"] == "completed"
 
@@ -518,7 +526,7 @@ def test_progress_is_visible_during_requests_backoff_and_next_node(
             raise api_error(503)
         if not success:
             raise ValueError("Private failure")
-        return make_completion(json.dumps(generator_payload))
+        return make_completion(PASS if kwargs["model"] == "test-judge" else json.dumps(generator_payload))
 
     validate = nodes.validate
 
@@ -549,7 +557,7 @@ def test_progress_is_visible_during_requests_backoff_and_next_node(
     assert all(e["event"] != "run_finished" for history in observed.values() for e in history)
     assert events()[-1]["event"] == "run_finished"
     assert len({e["run_id"] for e in events()}) == 1
-    assert sum(e["event"] == "api_attempt" for e in events()) == 2
+    assert sum(e["event"] == "api_attempt" for e in events()) == (3 if success else 2)
     assert sum(e["event"] == "run_finished" for e in events()) == 1
     path = ["extract", "classify", "build", "generate"] + (["validate", "self_check"] if success else [])
     for event in ("node_started", "node"):
@@ -604,7 +612,7 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
 
     monkeypatch.setattr(main.RunRepository, "save_snapshot", fail_one)
     create = sdk.return_value.chat.completions.create
-    create.return_value = make_completion(json.dumps(generator_payload))
+    create.side_effect = [make_completion(json.dumps(generator_payload)), make_completion(PASS)] * 3
 
     assert main.main() == 1
 
@@ -613,7 +621,7 @@ def test_snapshot_failure_is_isolated_and_cannot_publish_a_result(
     assert [row["status"] for row in rows] == ["DONE", "FAILED", "DONE"]
     assert rows[1]["response"] is None
     assert rows[1]["message_for_user"] == "Не удалось обработать документ"
-    assert create.call_count == (3 if node is None else 2)
+    assert create.call_count == (6 if node is None else 4)
     assert "Private" not in output.out + output.err
     events = _events(output.err)
     assert sum(e["event"] == "run_finished" for e in events) == 3
@@ -636,7 +644,10 @@ def test_report_failure_keeps_all_accepted_results(
     for index in range(2):
         (directory / f"{index}.txt").write_text(f"Private {index}", encoding="utf-8")
     create = sdk.return_value.chat.completions.create
-    create.side_effect = [make_completion(json.dumps(generator_payload | {"summary": str(i)})) for i in range(2)]
+    create.side_effect = [
+        response for i in range(2)
+        for response in (make_completion(json.dumps(generator_payload | {"summary": str(i)})), make_completion(PASS))
+    ]
     failure = UnexpectedFailure("Private dummy-cli-key")
     if stage == "report_create":
         monkeypatch.setattr(main, "_create_report", Mock(side_effect=failure))
@@ -716,6 +727,8 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
         if create.call_count == 1:
             pipeline_logging.log_event(logging.INFO, event="example", details=fields)
             raise ОшибкаКлиента("Private dummy-cli-key")
+        if kwargs["model"] == "test-judge":
+            return make_completion(PASS)
         return make_completion(json.dumps(generator_payload, ensure_ascii=False, indent=2))
 
     create = sdk.return_value.chat.completions.create
@@ -727,7 +740,8 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
         assert json.loads(output.out)[0]["status"] == ("FAILED" if code else "DONE")
         events = _events(output.err)
         assert sum(e["event"] == "run_finished" for e in events) == 1
-        assert sum(e["event"] == "api_attempt" for e in events) == 1
+        attempts = [e for e in events if e["event"] == "api_attempt"]
+        assert [e["role"] for e in attempts] == (["generator"] if code else ["generator", "judge"])
         for event in events:
             timestamp = datetime.fromisoformat(event["time"])
             assert timestamp.tzinfo == UTC and timestamp.isoformat(timespec="milliseconds") == event["time"]
@@ -737,7 +751,7 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
             assert example["details"] == fields
             assert "строка 1" in output.err and "ОшибкаКлиента" in output.err
         assert "Private" not in output.err and "dummy-cli-key" not in output.err
-        attempt, = [e for e in events if e["event"] == "api_attempt"]
+        attempt = attempts[0]
         if code:
             assert attempt["raw_response"] is attempt["output"] is None
         else:
@@ -749,7 +763,7 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
         if configured:
             assert live[-1].startswith(logs)
             last = _events(live[-1])[-1]
-            assert last["event"] == "node_started" and last["node"] == "generate"
+            assert last["event"] == "node_started" and last["node"] == ("generate" if code else "self_check")
             logs += output.err
             assert path.read_text(encoding="utf-8") == logs
             assert any(e.get("error_type") == "ОшибкаКлиента" for e in _events(logs))
@@ -765,7 +779,9 @@ def test_unavailable_log_file_is_nonfatal_and_does_not_print_tracebacks(
 ):
     directory, _, _, sdk = graph_cli
     (directory / "1.txt").write_text("Private source", encoding="utf-8")
-    sdk.return_value.chat.completions.create.return_value = make_completion(json.dumps(generator_payload))
+    sdk.return_value.chat.completions.create.side_effect = [
+        make_completion(json.dumps(generator_payload)), make_completion(PASS),
+    ]
     path = tmp_path / "Private path"
     monkeypatch.setenv("PIPELINE_LOG_FILE", str(path))
     if stage == "log_open":

@@ -48,17 +48,6 @@ def _env_bool(name: str, default: bool) -> bool:
     return value == "true"
 
 
-def self_check_threshold() -> float:
-    """Default to the minimum field entailment threshold from experiment 5.5.2."""
-    try:
-        threshold = float(os.getenv("SELF_CHECK_THRESHOLD", "0.9696914553642273"))
-    except ValueError as exc:
-        raise ValueError("SELF_CHECK_THRESHOLD должен быть числом от 0 до 1.") from exc
-    if not 0 <= threshold <= 1:
-        raise ValueError("Ожидается 0 ≤ SELF_CHECK_THRESHOLD ≤ 1.")
-    return threshold
-
-
 def _graph_timeout(prefix: str, default: float) -> float:
     name = f"{prefix}_TIMEOUT_SECONDS"
     message = f"{name} должен быть положительным конечным числом секунд."

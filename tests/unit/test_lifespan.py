@@ -20,7 +20,7 @@ def startup(monkeypatch, tmp_path, make_classifier):
         "LLM_BASE_URL": "http://localhost:11434/v1", "LLM_MODEL": "generator", "LLM_API_KEY": "private",
         "JUDGE_MODEL": "judge", "DOCUMENTS_DIR": str(tmp_path / "documents"),
         "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
-        "RUN_WORKERS": "3", "RUN_QUEUE_SIZE": "7", "SELF_CHECK_THRESHOLD": "0.6",
+        "RUN_WORKERS": "3", "RUN_QUEUE_SIZE": "7",
     }.items():
         monkeypatch.setenv(key, value)
 
@@ -57,7 +57,7 @@ def test_lifespan_starts_once_and_cleans_up_after_error(startup, tmp_path):
     generator, judge = startup.llm.call_args.args
     assert (generator.model, judge.model) == ("generator", "judge")
     startup.graph.assert_called_once_with(
-        startup.load.return_value, generator.create_client, judge_client_factory=judge.create_client, threshold=0.6,
+        startup.load.return_value, generator.create_client, judge_client_factory=judge.create_client,
     )
     graph, runs, documents, queue = startup.service.call_args.args
     assert graph is startup.graph.return_value
@@ -81,7 +81,7 @@ def test_lifespan_starts_once_and_cleans_up_after_error(startup, tmp_path):
 def test_startup_failure_prevents_serving(startup, stage, monkeypatch, tmp_path):
     app = FastAPI()
     if stage == "settings":
-        monkeypatch.setenv("SELF_CHECK_THRESHOLD", "nan")
+        monkeypatch.setenv("JUDGE_TIMEOUT_SECONDS", "nan")
     elif stage in ("documents", "hub"):
         (tmp_path / stage).touch()
     elif stage == "classify":

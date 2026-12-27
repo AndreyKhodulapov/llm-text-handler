@@ -18,9 +18,7 @@ from app.api.v1.handlers import validation_error_handler
 from app.api.v1.routes import RESULT_PATH, SUBMIT_PATH, router as v1_router
 from app.core.errors import EmptyInputError, EmptyUserNameError
 from app.core.pipeline_logging import graph_logging, log_event, log_failure
-from app.core.settings import (
-    LLMSettings, QueueSettings, documents_dir, pipeline_log_file, self_check_threshold,
-)
+from app.core.settings import LLMSettings, QueueSettings, documents_dir, pipeline_log_file
 from app.graph.pipeline import build_pipeline
 from app.models.classifier import DocumentClassifier
 from app.models.llm_healthcheck import check_llm_models
@@ -70,7 +68,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             judge = generator.judge_from_env(local=False)
             queue = QueueSettings.from_env()
             directory = documents_dir()
-            threshold = self_check_threshold()
             stage = "directories"
             await asyncio.to_thread(_prepare_directories, directory)
             stage = "llm"
@@ -79,7 +76,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
             classifier = await asyncio.to_thread(_load_classifier)
             stage = "build_pipeline"
             graph = build_pipeline(
-                classifier, generator.create_client, judge_client_factory=judge.create_client, threshold=threshold,
+                classifier, generator.create_client, judge_client_factory=judge.create_client,
             )
             stage = "workers"
             service = RunService(graph, RunRepository(), DocumentRepository(directory), queue)

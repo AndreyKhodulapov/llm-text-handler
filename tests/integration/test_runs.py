@@ -33,7 +33,7 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
         "DOCUMENTS_DIR": str(tmp_path / "documents"), "PIPELINE_LOG_FILE": str(tmp_path / "pipeline.log"),
         "LLM_BASE_URL": "http://localhost:11434/v1", "LLM_MODEL": "generator", "LLM_API_KEY": "unused",
         "JUDGE_BASE_URL": "http://localhost:11434/v1", "JUDGE_MODEL": "judge", "JUDGE_API_KEY": "unused",
-        "SELF_CHECK_THRESHOLD": "0.5", "RUN_WORKERS": "1", "RUN_QUEUE_SIZE": "1",
+        "RUN_WORKERS": "1", "RUN_QUEUE_SIZE": "1",
     }.items():
         monkeypatch.setenv(key, value)
     monkeypatch.setattr(main, "check_llm_models", Mock())
@@ -49,6 +49,7 @@ async def client(monkeypatch, tmp_path, store, make_classifier, make_client, gen
                 yield client
         run.assert_called_once()
         generator.complete.assert_called_once()
+        judge.complete.assert_called_once()
         log = (tmp_path / "pipeline.log").read_text(encoding="utf-8")
         events = [json.loads(line) for line in log.splitlines()]
         queued, = [e for e in events if e["event"] == "run_queued"]

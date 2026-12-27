@@ -5,7 +5,6 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
 
 import torch
 from transformers import AutoTokenizer
@@ -70,13 +69,15 @@ class ParallelGraphTest(unittest.TestCase):
         paths = sorted((Path(__file__).resolve().parents[2] / "sample_inputs").glob("*.txt"))
         docs = [text for path in paths if (text := read_document(path)).strip()][:10]
         self.assertEqual(len(docs), 10)
-        with patch.dict("os.environ", SELF_CHECK_THRESHOLD="0.9"):
-            graph = build_pipeline(self.classifier, Generator, judge_client_factory=Judge)
+        graph = build_pipeline(self.classifier, Generator, judge_client_factory=Judge)
 
         def run(text):
             state = graph.run(PipelineState(text))
             self.assertEqual(state.stop_reason, "completed", state.history[-1].error)
             self.assertEqual(state.history[-1].next_node, "END")
+            self.assertEqual(state.history[-1].node, "self_check")
+            self.assertEqual(state.self_check.verdict, "PASS")
+            self.assertEqual(state.judge_calls, 1)
             self.assertEqual(state.result.final_answer, " ".join(text.split()[:60]))
             return state.result, [replace(step, duration_ms=0) for step in state.history]
 
@@ -86,6 +87,8 @@ class ParallelGraphTest(unittest.TestCase):
 
     def test_only_classification_truncates(self):
         text = "слово " * 700
-        self.classifier.classify(text)
-        with self.assertRaisesRegex(ValueError, "Пара NLI превышает лимит"):
-            self.classifier.entailment(text, "проверка")
+        graph = build_pipeline(self.classifier, Generator, judge_client_factory=Judge)
+        state = graph.run(PipelineState(text))
+        self.assertEqual(state.stop_reason, "completed", state.history[-1].error)
+        self.assertEqual(state.extracted.text, text)
+        self.assertEqual(state.self_check.verdict, "PASS")

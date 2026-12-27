@@ -74,8 +74,9 @@ def test_accepted_result_is_isolated_from_state_and_readers():
 def test_failure_reason_only_describes_the_terminal_step():
     state = PipelineState("Private source", stop_reason="error")
     state.history = [
-        StepTrace("judge", 1, "FAIL", None, "build_fallback", "conditional_edge",
+        StepTrace("self_check", 1, "FAIL", None, "route_recovery", "conditional_edge",
                   {"error_kind": "judge_rejected", "issues": ["Private issue"]}),
+        StepTrace("route_recovery", 1, "correct_text", None, "build_fallback", "conditional_edge"),
         StepTrace("build_fallback", 2, None, "ValueError: Private error", None, "error"),
     ]
     store = RunRepository()

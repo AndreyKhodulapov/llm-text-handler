@@ -13,7 +13,7 @@ from app.models.llm_client import LLMClient
 @pytest.mark.parametrize("role", ["generator", "judge"])
 @pytest.mark.parametrize("recovered", [True, False])
 def test_malformed_response_retries_only_affected_role(
-    monkeypatch, defect, role, recovered, make_completion, make_classifier, graph_threshold,
+    monkeypatch, defect, role, recovered, make_completion, make_classifier,
     generator_payload, source_text, retry_sleep,
 ):
     bad = make_completion([])
@@ -27,21 +27,19 @@ def test_malformed_response_retries_only_affected_role(
     def client():
         return LLMClient(api_key="test-key", base_url="http://localhost:11434/v1", model="test")
 
+    passed = make_completion('{"verdict":"PASS","issues":[]}')
     if role == "judge":
-        classifier = make_classifier(scores=[0.4] * 4)
-        passed = make_completion('{"verdict":"PASS","issues":[]}')
         create.side_effect = [
             make_completion(json.dumps(generator_payload)), bad, passed if recovered else bad,
         ]
     else:
-        classifier = make_classifier()
-        create.side_effect = [bad, corrected if recovered else bad]
+        create.side_effect = [bad, corrected, passed] if recovered else [bad, bad]
 
-    graph = build_pipeline(classifier, client)
+    graph = build_pipeline(make_classifier(), client)
     state = graph.run(PipelineState(source_text))
     snapshot = RunSnapshot.from_state(state, None)
     steps = {step.node: step for step in state.history}
-    first = steps["judge" if role == "judge" else "generate"]
+    first = steps["self_check" if role == "judge" else "generate"]
     assert first.metadata["error_kind"] == f"{role}_format"
     assert first.metadata["reason"] == "malformed_response"
     retry_sleep.assert_not_called()
@@ -56,11 +54,12 @@ def test_malformed_response_retries_only_affected_role(
         assert first.next_node == "build_fallback"
         assert steps["build_fallback"].next_node == "regenerate"
         assert state.generation_calls == 2
-        assert not state.force_judge and state.judge_calls == 0
+        assert state.judge_calls == int(recovered)
 
     public = snapshot.to_response()
     if recovered:
         assert snapshot.status == "succeeded" and public.status == "DONE"
+        assert state.self_check.verdict == "PASS"
         assert public.response.summary == (generator_payload["summary"] if role == "judge" else "Corrected")
     else:
         assert snapshot.status == "failed" and snapshot.failure_reason == f"{role}_format"
@@ -69,11 +68,11 @@ def test_malformed_response_retries_only_affected_role(
 
 
 def test_judge_cannot_request_another_correction_after_generator_defect(
-    make_classifier, make_client, graph_threshold, generator_payload, source_text,
+    make_classifier, make_client, generator_payload, source_text,
 ):
     generator = make_client(ModelResponseError("malformed_response", "Bad message"), json.dumps(generator_payload))
     judge = make_client(ModelResponseError("malformed_response", "Bad content"), "invalid JSON")
-    classifier = make_classifier(scores=[0.4] * 4)
+    classifier = make_classifier()
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=lambda: judge)
 
     state = graph.run(PipelineState(source_text))
