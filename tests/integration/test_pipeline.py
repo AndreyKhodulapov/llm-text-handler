@@ -520,8 +520,6 @@ def test_parallel_runs_keep_results_and_failures_separate(
     classifier.entailment.side_effect = lambda source, claim: 0.4 if source == texts[2] else 0.9
 
     def create_generator():
-        client = make_client()
-
         def respond(system, user):
             source = user.split("<user_input>\n", 1)[1].split("\n</user_input>", 1)[0]
             if client.complete.call_count == 1 and user.endswith("</user_input>"):
@@ -532,7 +530,7 @@ def test_parallel_runs_keep_results_and_failures_separate(
                 return "invalid JSON"
             return json.dumps({"summary": source, "key_points": ["one", "two", "three"], "helpful_response": source})
 
-        client.complete.side_effect = respond
+        client = make_client(respond=respond)
         return client
 
     judge = make_client('{"verdict":"PASS","issues":[]}')
@@ -569,7 +567,16 @@ def test_parallel_runs_keep_results_and_failures_separate(
             assert item["duration_ms"] >= 0 and item["outcome"]
             assert item["transition_reason"] == step.transition_reason
             assert item["next_node"] == step.next_node
-        assert sum(e["event"] == "api_attempt" for e in run_events) == state.generation_calls + state.judge_calls
+        calls = [e for e in run_events if e["event"] == "api_attempt"]
+        assert len(calls) == state.generation_calls + state.judge_calls
+        generators = [e for e in calls if e["role"] == "generator"]
+        if index == 1:
+            assert [e["raw_response"] for e in generators] == ["invalid JSON"] * 2
+        else:
+            assert generators[-1]["output"]["helpful_response"] == texts[index]
+        if index == 2:
+            assert generators[0]["raw_response"] is None
+            assert calls[-1]["output"] == {"verdict": "PASS", "issues": []}
         assert run_events[-1]["event"] == "run_finished" and run_events[-1]["status"] == status
         snapshot = store.get(run_id, user_id=f"user-{index}")
         assert snapshot.status == status
@@ -577,8 +584,10 @@ def test_parallel_runs_keep_results_and_failures_separate(
         assert snapshot.to_response().response == state.result
         assert snapshot.result == state.result
         assert snapshot.history == tuple(state.history)
+        assert all("raw_response" not in attempt and "output" not in attempt
+                   for step in snapshot.history for attempt in step.metadata.get("api_attempts", []))
         assert store.get(run_id, user_id=f"user-{(index + 1) % len(states)}") is None
-    assert all(text not in log for text in (*texts, "invalid JSON", "Private API error"))
+    assert "Private API error" not in log and texts[1] not in log
     assert any(e.get("prompt_tokens") == 10 and e["completion_tokens"] == 5 for e in events)
     judge.complete.assert_called_once()
     assert json.loads(judge.complete.call_args.args[1])["source"] == texts[2]

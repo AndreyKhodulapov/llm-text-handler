@@ -1,4 +1,4 @@
-"""Safe projections of graph progress. Never log trace results or raw exceptions."""
+"""Graph events include model outputs, but never prompts, SDK objects or raw exceptions."""
 
 import json
 import logging
@@ -6,12 +6,14 @@ import sys
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
+from decimal import Decimal, InvalidOperation
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-from typing import Generator
 from uuid import UUID
 
+from app.core.errors import ModelResponseError
 from app.graph.graph import StepTrace
+from app.graph.schemas import unique_json_object
 from app.graph.state import PipelineState, RunSnapshot
 
 logger = logging.getLogger(__name__)
@@ -33,7 +35,9 @@ class JsonLinesFormatter(logging.Formatter):
         }
         fields = getattr(record, "fields", {})
         entry.update((key, value) for key, value in fields.items() if key not in entry)
-        return json.dumps(entry, ensure_ascii=False, allow_nan=False, default=_json_default)
+        line = json.dumps(entry, ensure_ascii=False, allow_nan=False, default=_json_default)
+        # Preserve malformed Unicode in raw model text as JSON escapes in both streams.
+        return line.encode("utf-8", errors="backslashreplace").decode("utf-8")
 
 
 class _LogFile(RotatingFileHandler):
@@ -51,7 +55,7 @@ class _LogFile(RotatingFileHandler):
 
 
 @contextmanager
-def graph_logging(path: Path | None) -> Generator[None]:
+def graph_logging(path: Path | None) -> Iterator[None]:
     """Scope handlers and SDK verbosity to the CLI invocation or application lifespan."""
     with ExitStack() as stack:
         for name in ("openai", "httpx", "httpcore"):
@@ -94,13 +98,43 @@ def log_failure(
     )
 
 
+def _parse_float(value: str) -> float:
+    number = float(value)
+    if Decimal(str(number)) != Decimal(value):
+        raise ModelResponseError("number_precision", "При записи числа в журнал теряется точность.")
+    return number
+
+
+def _parse_output(raw: str | None) -> tuple[object, str | None]:
+    if raw is None:
+        return None, None
+    if not raw.strip():
+        return None, "empty_response"
+    try:
+        output = json.loads(raw, object_pairs_hook=unique_json_object, parse_float=_parse_float)
+        # Even valid-looking input can decode to lone surrogates or non-finite numbers.
+        json.dumps(output, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except ModelResponseError as exc:
+        return None, exc.reason
+    except (ValueError, InvalidOperation, RecursionError):
+        return None, "json_invalid"
+    return output, None
+
+
 def log_attempt(run_id: UUID, node: str, role: str, generation_number: int, attempt: dict) -> None:
     # Usage comes from the provider and may contain arbitrary strings in numeric fields.
     usage = {k: v for k, v in attempt.get("usage", {}).items() if type(v) is int}
+    raw = attempt["raw_response"]
+    output, output_error = _parse_output(raw)
+    actual_model = attempt["actual_model"]
+    finish_reason = attempt["finish_reason"]
     log_event(
         logging.WARNING if attempt["status"] == "error" else logging.INFO,
         event="api_attempt", run_id=run_id, node=node, generation_number=generation_number,
-        role=role, attempt=attempt["attempt"],
+        role=role, judge_attempt=attempt["judge_attempt"], attempt=attempt["attempt"],
+        model=attempt["model"], actual_model=actual_model if isinstance(actual_model, str) else None,
+        finish_reason=finish_reason if isinstance(finish_reason, str) else None,
+        raw_response=raw, output=output, output_error=output_error,
         status=attempt["status"], reason=attempt.get("reason"), status_code=attempt.get("status_code"),
         retryable=attempt.get("retryable"), retry_delay_seconds=attempt.get("retry_delay_seconds"),
         prompt_tokens=usage.get("prompt_tokens"), completion_tokens=usage.get("completion_tokens"),
@@ -124,7 +158,8 @@ def log_node(run_id: UUID, step: StepTrace) -> None:
         stage=step.error_stage, error_type=step.error_type, error_kind=kind,
         reason=meta.get("reason"), field=meta.get("field"),
         limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
-        retryable=meta.get("retryable"), verdict=meta.get("verdict"), route=meta.get("route"),
+        retryable=meta.get("retryable"), verdict=meta.get("verdict"), issues=meta.get("issues"),
+        route=meta.get("route"),
         min_entailment=meta.get("min_entailment"), threshold=meta.get("threshold"),
         transition_reason=step.transition_reason, next_node=step.next_node,
     )

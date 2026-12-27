@@ -18,6 +18,8 @@ type RunStatus = Literal["queued", "running", "succeeded", "failed"]
 
 
 class GenerationClient(Protocol):
+    model: str
+    raw_response: str | None
     metadata: dict[str, object]
     usage: dict[str, int | None] | None
 
@@ -99,7 +101,15 @@ class PipelineState:
                 self.generation_calls += 1
                 self.step_metadata["calls"] = self.generation_calls
             if self.on_attempt is not None:
-                self.on_attempt(role, self.generation_number, attempt)
+                # Keep the full response out of step history and progress snapshots.
+                self.on_attempt(role, self.generation_number, {
+                    **attempt,
+                    "judge_attempt": self.judge_attempt if role == "judge" else None,
+                    "model": client.model,
+                    "actual_model": client.metadata.get("actual_model"),
+                    "finish_reason": client.metadata.get("finish_reason"),
+                    "raw_response": client.raw_response,
+                })
 
         try:
             return complete_with_retry(

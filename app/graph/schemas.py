@@ -134,9 +134,11 @@ def format_validation_error(exc: ValidationError) -> str:
     return ". ".join(messages)
 
 
-def _check_unique_keys(pairs: list[tuple[str, object]]) -> None:
-    if len({key for key, _ in pairs}) != len(pairs):
+def unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
         raise ModelResponseError("duplicate_key", "В JSON повторяется имя поля.")
+    return obj
 
 
 def parse_model_json[T: BaseSchema](schema: type[T], response: str) -> T:
@@ -144,7 +146,7 @@ def parse_model_json[T: BaseSchema](schema: type[T], response: str) -> T:
     response = require_content(response)
     # Inspect decoded names before mapping. Leave value parsing and JSON validation to Pydantic.
     try:
-        json.loads(response, object_pairs_hook=_check_unique_keys, parse_int=str)
+        json.loads(response, object_pairs_hook=unique_json_object, parse_int=str)
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ModelResponseError("json_invalid", _VALIDATION_MESSAGES["json_invalid"]) from exc
     try:

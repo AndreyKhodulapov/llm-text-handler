@@ -73,12 +73,21 @@ def make_classifier(labels):
 
 @pytest.fixture
 def make_client():
-    def make(*outcomes, model="test-model"):
-        return SimpleNamespace(
-            complete=Mock(side_effect=outcomes),
+    def make(*outcomes, model="test-model", respond=None):
+        client = SimpleNamespace(
+            model=model, raw_response=None,
             metadata={"actual_model": model},
             usage={"prompt_tokens": 10, "completion_tokens": 5},
         )
+        request = Mock(side_effect=outcomes) if respond is None else respond
+
+        def complete(system, user):
+            client.raw_response = None
+            client.raw_response = request(system, user)
+            return client.raw_response
+
+        client.complete = Mock(side_effect=complete)
+        return client
 
     return make
 

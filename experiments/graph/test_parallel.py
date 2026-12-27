@@ -37,18 +37,24 @@ def cached_model(name, revision, classes):
 
 
 class Generator:
+    model = "offline"
+    raw_response = None
     metadata = {}
     usage = None
 
     def complete(self, system, prompt):
         text = prompt.partition("\n<user_input>\n")[2].removesuffix("\n</user_input>")
         words = text.split()
-        return json.dumps(dict(summary=text[:60], key_points=words[:3], helpful_response=" ".join(words[:60])))
+        self.raw_response = json.dumps(dict(
+            summary=text[:60], key_points=words[:3], helpful_response=" ".join(words[:60]),
+        ))
+        return self.raw_response
 
 
 class Judge(Generator):
     def complete(self, system, prompt):
-        return '{"verdict":"PASS","issues":[]}'
+        self.raw_response = '{"verdict":"PASS","issues":[]}'
+        return self.raw_response
 
 
 class ParallelGraphTest(unittest.TestCase):

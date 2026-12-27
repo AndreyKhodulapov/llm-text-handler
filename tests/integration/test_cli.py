@@ -83,7 +83,11 @@ def test_graph_cli_reports_batch_results_in_file_order(
     events = _events(log)
     if mixed_batch:
         assert results[1]["message_for_user"] == "Ваш запрос в обработке"
-        assert "invalid JSON" not in output + log
+        assert "invalid JSON" not in output
+        bad = [e for e in events if e.get("raw_response") == "invalid JSON"]
+        assert [e["generation_number"] for e in bad] == [1, 2]
+        assert all(e["status"] == "success" and e["output"] is None and e["output_error"] == "json_invalid"
+                   for e in bad)
         assert any(e.get("error_kind") == "generator_format" and e["reason"] == "json_invalid" for e in events)
     assert [e["stop_reason"] for e in events if e["event"] == "run_finished"] == [
         "completed", "error" if mixed_batch else "completed", "completed",
@@ -182,19 +186,34 @@ def test_graph_cli_retries_both_roles_with_independent_limits(
     assert [c["status"] for c in calls] == ["error", "error", "error", "success"] * 4
     assert [c["generation_number"] for c in calls] == [1] * 8 + [2] * 8
     assert [c["role"] for c in calls] == (["generator"] * 4 + ["judge"] * 4) * 2
+    assert [c["judge_attempt"] for c in calls] == ([None] * 4 + [1] * 4) * 2
+    assert all(c["model"] == f'test-{c["role"]}' for c in calls)
+    assert all(c["raw_response"] is c["output"] is c["finish_reason"] is c["actual_model"] is None
+               for c in calls if c["status"] == "error")
+    successes = calls[3::4]
+    assert [c["output"] for c in successes] == [
+        generator_payload, {"verdict": "FAIL", "issues": ["Issue"]},
+        generator_payload | {"summary": "Corrected"}, {"verdict": "PASS", "issues": []},
+    ]
+    assert all(c["finish_reason"] == "stop" and c["actual_model"] == "test-model" for c in successes)
+    assert all(json.loads(c["raw_response"]) == c["output"] and c["output_error"] is None for c in successes)
+    assert successes[2]["output"]["helpful_response"] == json.loads(output)[0]["response"]["final_answer"]
     assert calls[0]["status_code"] == 503 and calls[0]["reason"] == "APIStatusError"
     assert calls[0]["retryable"] is True
     assert [calls[-1][key] for key in ("prompt_tokens", "completion_tokens", "reasoning_tokens")] == [55, 8, 3]
     assert all(item["prompt_tokens"] is None for item in calls[:-1])
     nodes = [e for e in events if e["event"] == "node"]
     assert any(n["error_kind"] == "judge_rejected" and n["next_node"] == "route_recovery" for n in nodes)
+    assert [(n["generation_number"], n["verdict"], n["issues"]) for n in nodes if n["verdict"]] == [
+        (1, "FAIL", ["Issue"]), (2, "PASS", []),
+    ]
     assert [(n["route"], n["next_node"]) for n in nodes if n["route"]] == [
         ("low_nli", "judge"), ("correct_text", "build_fallback"), ("forced_judge", "judge_retry"),
     ]
     end = events[-1]
     assert end["event"] == "run_finished" and end["status"] == "succeeded" and end["public_status"] == "DONE"
     assert end["generator_calls"] == end["judge_calls"] == 8
-    assert all(value not in log for value in ("Document 1.", "Issue", "Corrected", "dummy-cli-key"))
+    assert all(value not in log for value in ("Document 1.", "<user_input>", "dummy-cli-key", "Authorization"))
     for node, calls, codes in [
         ("generate", 4, [503, 429, 502]), ("judge", 4, [504, 408, 500]),
         ("regenerate", 8, [503, 429, 502]), ("judge_retry", 8, [504, 408, 500]),
@@ -233,8 +252,18 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     assert json.loads(output) == [
         {"status": "PENDING", "message_for_user": "Ваш запрос в обработке", "response": None},
     ]
-    assert "Private partial response" not in output + log
+    assert "Private partial response" not in output
     events = _events(log)
+    calls = [e for e in events if e["event"] == "api_attempt" and e["role"] == role]
+    assert len(calls) == 2
+    assert all(c["reason"] == reason and c["output"] is None for c in calls)
+    assert [c["judge_attempt"] for c in calls] == ([1, 2] if role == "judge" else [None, None])
+    if reason == "truncated_response":
+        assert all(c["raw_response"] == "Private partial response" and c["finish_reason"] == "length" for c in calls)
+    elif reason == "empty_response":
+        assert all(c["raw_response"] == "  " and c["output_error"] == reason for c in calls)
+    else:
+        assert all(c["raw_response"] is None and c["finish_reason"] is None for c in calls)
     assert any(e.get("error_kind") == f"{role}_format" and e["reason"] == reason for e in events)
     assert create.call_count == len(outcomes) + 2
     correction = create.call_args.kwargs["messages"][1]["content"]
@@ -264,15 +293,18 @@ def test_graph_cli_recognizes_incomplete_completions_for_both_roles(
     assert "issues" not in metadata and "verdict" not in metadata
 
 
-def test_graph_cli_logs_limits_without_echoing_model_data(
+def test_graph_cli_logs_limits_and_original_model_fields(
     graph_cli, make_completion, generator_payload, capsys,
 ):
     input_dir, _, _, sdk = graph_cli
     for name in ("1.txt", "2.txt"):
         (input_dir / name).write_text("Private document.", encoding="utf-8")
     too_long = make_completion(json.dumps(generator_payload | {"summary": "PrivateSummary " * 41}))
-    extra = make_completion(json.dumps(generator_payload | {"PrivateKey": "PrivateValue"}))
-    sdk.return_value.chat.completions.create.side_effect = [too_long, too_long, extra, extra]
+    extra = json.dumps(generator_payload | {"PrivateKey": [True, None, 1.25]})
+    precise = extra.replace("1.25", "1.250000000000000001")
+    sdk.return_value.chat.completions.create.side_effect = [
+        too_long, too_long, make_completion(extra), make_completion(precise),
+    ]
 
     assert main.main() == 1
 
@@ -280,7 +312,11 @@ def test_graph_cli_logs_limits_without_echoing_model_data(
     failures = [e for e in _events(log) if e.get("error_kind") == "generator_format"]
     assert [e["reason"] for e in failures] == ["word_limit"] * 2 + ["extra_forbidden"] * 2
     assert all((e["field"], e["limit"], e["actual"]) == ("summary", 40, 41) for e in failures[:2])
-    assert "Private" not in output + log
+    calls = [e for e in _events(log) if e["event"] == "api_attempt"]
+    assert [e["raw_response"] for e in calls] == [too_long.choices[0].message.content] * 2 + [extra, precise]
+    assert all(e["output"] == json.loads(e["raw_response"]) for e in calls[:3])
+    assert calls[-1]["output"] is None and calls[-1]["output_error"] == "number_precision"
+    assert "Private" not in output and "Private document." not in log
     assert all(row["response"] is None for row in json.loads(output))
 
 
@@ -394,7 +430,8 @@ def test_debug_batch_keeps_failed_candidates_and_issues_private(
     assert results[-1]["response"]["summary"] == "Accepted"
     for private in ("Hidden", "Rejected", "Private issue", "Document 1.", "UnicodeDecodeError", "dummy-cli-key"):
         assert private not in output
-    assert "Private issue" not in log
+    rejected_nodes = [e for e in _events(log) if e.get("verdict") == "FAIL"]
+    assert [e["issues"] for e in rejected_nodes] == [["Private issue"]] * 2
     load_classifier.assert_called_once_with()
     assert load_classifier.return_value.extract_features.call_count == 2
     assert create.call_count == 5
@@ -687,7 +724,7 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
         if create.call_count == 1:
             pipeline_logging.log_event(logging.INFO, event="example", details=fields)
             raise ОшибкаКлиента("Private dummy-cli-key")
-        return make_completion(json.dumps(generator_payload))
+        return make_completion(json.dumps(generator_payload, ensure_ascii=False, indent=2))
 
     create = sdk.return_value.chat.completions.create
     create.side_effect = respond
@@ -708,7 +745,13 @@ def test_cli_log_streams_are_live_and_scoped_to_each_invocation(
             assert example["details"] == fields
             assert "строка 1" in output.err and "ОшибкаКлиента" in output.err
         assert "Private" not in output.err and "dummy-cli-key" not in output.err
-        assert generator_payload["summary"] not in output.err
+        attempt, = [e for e in events if e["event"] == "api_attempt"]
+        if code:
+            assert attempt["raw_response"] is attempt["output"] is None
+        else:
+            assert attempt["raw_response"] == json.dumps(generator_payload, ensure_ascii=False, indent=2)
+            assert attempt["output"] == generator_payload
+            assert generator_payload["summary"] in output.err
         assert pipeline_logging.logger.handlers == initial_handlers
         assert pipeline_logging.logger.propagate == initial_propagate
         if configured:
@@ -755,7 +798,7 @@ def test_unavailable_log_file_is_nonfatal_and_does_not_print_tracebacks(
         stream.close.assert_called_once()
 
 
-def test_duplicate_key_and_judge_data_are_private_in_both_logs_and_debug(
+def test_duplicate_keys_preserve_raw_responses_in_both_logs_only(
     graph_cli, monkeypatch, tmp_path, capsys, make_completion, generator_payload,
 ):
     directory, _, _, sdk = graph_cli
@@ -786,6 +829,12 @@ def test_duplicate_key_and_judge_data_are_private_in_both_logs_and_debug(
     assert calls[0]["completion_tokens"] == 21 and all(c["prompt_tokens"] is None for c in calls)
     for role in ("judge", "generator"):
         assert sum(e.get("error_kind") == f"{role}_format" and e["reason"] == "duplicate_key" for e in events) == 2
-    for secret in ("Private", "Document", "dummy-cli-key", "<user_input>"):
+    assert [e["raw_response"] for e in calls[1:]] == [
+        item.choices[0].message.content for item in (conflict, conflict, repeated, repeated)
+    ]
+    assert all(e["output"] is None and e["output_error"] == "duplicate_key" for e in calls[1:])
+    assert not any(e.get("verdict") or e.get("issues") for e in events)
+    assert "Private" not in output.out
+    for secret in ("Private usage", "Document", "dummy-cli-key", "<user_input>"):
         assert secret not in logs + output.out
     assert "PrivateKey" not in create.call_args.kwargs["messages"][1]["content"]
