@@ -52,6 +52,15 @@ class GenerationSettings(TypedDict):
     stream: Literal[False]
 
 
+def _response_format(schema: type[BaseModel] | None) -> ResponseFormat:
+    if schema is None:
+        return {"type": "json_object"}
+    return {
+        "type": "json_schema",
+        "json_schema": {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()},
+    }
+
+
 class LLMClient:
     def __init__(
         self,
@@ -75,16 +84,7 @@ class LLMClient:
         self.model = model
         self.raw_response: str | None = None
         self._generation = generation
-        self._response_format: ResponseFormat = {"type": "json_object"}
-        if response_schema is not None:
-            self._response_format = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": response_schema.__name__,
-                    "strict": True,
-                    "schema": response_schema.model_json_schema(),
-                },
-            }
+        self._response_schema = response_schema
         self.metadata = {}
         self._extra_body = None
         if reasoning_effort:
@@ -93,7 +93,7 @@ class LLMClient:
             else:
                 self._extra_body = {"reasoning_effort": reasoning_effort}
 
-    def complete(self, system_prompt: str, text: str) -> str:
+    def complete(self, system_prompt: str, text: str, *, response_schema: type[BaseModel] | None = None) -> str:
         self.calls += 1
         self.raw_response = None
         self.usage = None
@@ -104,7 +104,7 @@ class LLMClient:
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": text},
             ],
-            response_format=self._response_format,
+            response_format=_response_format(response_schema or self._response_schema),
             extra_body=self._extra_body,
             **(self._generation or {}),
         )

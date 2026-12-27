@@ -1,11 +1,12 @@
 from collections.abc import Callable
+from dataclasses import asdict
 
 from app.core.errors import ModelResponseError
 from app.graph.classification_pipeline import render_prompt
 from app.graph.extraction import ExtractedMeaning, validate_input
-from app.graph.prompts import build_fallback_prompt, judge_retry_hint
+from app.graph.prompts import build_fallback_prompt, build_shortening_prompt, judge_retry_hint
 from app.graph.routing import InstructionLanguage, select_example
-from app.graph.schemas import JudgeResult, StructuredTextResult, parse_model_json
+from app.graph.schemas import JudgeResult, StructuredTextResult, WordLimitError, WordRepair, parse_model_json
 from app.graph.self_check import JUDGE_INSTRUCTIONS, judge_input
 from app.graph.state import GenerationClient, PipelineState
 from app.models.classifier import DocumentClassifier, decide
@@ -52,9 +53,12 @@ def build_fallback(state: PipelineState) -> None:
     feedback = state.correction_feedback
     if not state.can_correct or feedback is None or state.prepared_prompt is None:
         raise ValueError("Нет доступного исправления или исходного промпта.")
-    state.prepared_prompt = build_fallback_prompt(
-        state.prepared_prompt, feedback=feedback, previous_response=state.raw_response,
-    )
+    if isinstance(feedback, WordRepair):
+        state.prepared_prompt = build_shortening_prompt(state.text, state.prepared_prompt.classification, feedback)
+    else:
+        state.prepared_prompt = build_fallback_prompt(
+            state.prepared_prompt, feedback=feedback, previous_response=state.raw_response,
+        )
     state.generation_number = 2
     state.judge_attempt = 0
     state.judge_format_reason = None
@@ -67,10 +71,15 @@ def build_fallback(state: PipelineState) -> None:
 
 def _generator_failure(state: PipelineState, error: ModelResponseError) -> None:
     state.step_metadata.update(error_kind="generator_format", reason=error.reason, **error.details)
+    if isinstance(error, WordLimitError):
+        state.step_metadata["violations"] = [asdict(v) for v in error.violations]
     if not state.can_correct:
         raise error
     # Keep the generator's reason and fields without retaining the exception traceback.
-    state.correction_feedback = ModelResponseError(error.reason, str(error), **error.details)
+    if isinstance(error, WordLimitError):
+        state.correction_feedback = WordRepair(error.text, error.violations)
+    else:
+        state.correction_feedback = ModelResponseError(error.reason, str(error), **error.details)
     state.step_result = f"generator_format reason={error.reason}"
 
 
@@ -99,9 +108,11 @@ def validate(state: PipelineState) -> None:
     state.step_metadata["generation_number"] = state.generation_number
     if state.raw_response is None or state.prepared_prompt is None:
         raise ValueError("Нет ответа модели или промпта.")
+    feedback = state.correction_feedback
     try:
         state.candidate = StructuredTextResult.from_response(
-            state.raw_response, state.prepared_prompt.classification
+            state.raw_response, state.prepared_prompt.classification,
+            repair=feedback if isinstance(feedback, WordRepair) else None,
         )
     except ModelResponseError as exc:
         _generator_failure(state, exc)

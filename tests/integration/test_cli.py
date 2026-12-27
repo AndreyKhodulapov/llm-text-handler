@@ -306,10 +306,11 @@ def test_graph_cli_logs_limits_and_original_model_fields(
     for name in ("1.txt", "2.txt"):
         (input_dir / name).write_text("Private document.", encoding="utf-8")
     too_long = make_completion(json.dumps(generator_payload | {"summary": "PrivateSummary " * 41}))
+    failed_patch = make_completion(json.dumps({"summary": "PrivateSummary " * 41}))
     extra = json.dumps(generator_payload | {"PrivateKey": [True, None, 1.25]})
     precise = extra.replace("1.25", "1.250000000000000001")
     sdk.return_value.chat.completions.create.side_effect = [
-        too_long, too_long, make_completion(extra), make_completion(precise),
+        too_long, failed_patch, make_completion(extra), make_completion(precise),
     ]
 
     assert main.main() == 1
@@ -319,7 +320,9 @@ def test_graph_cli_logs_limits_and_original_model_fields(
     assert [e["reason"] for e in failures] == ["word_limit"] * 2 + ["extra_forbidden"] * 2
     assert all((e["field"], e["limit"], e["actual"]) == ("summary", 40, 41) for e in failures[:2])
     calls = [e for e in _events(log) if e["event"] == "api_attempt"]
-    assert [e["raw_response"] for e in calls] == [too_long.choices[0].message.content] * 2 + [extra, precise]
+    assert [e["raw_response"] for e in calls] == [
+        too_long.choices[0].message.content, failed_patch.choices[0].message.content, extra, precise,
+    ]
     assert all(e["output"] == json.loads(e["raw_response"]) for e in calls[:3])
     assert calls[-1]["output"] is None and calls[-1]["output_error"] == "number_precision"
     assert "Private" not in output and "Private document." not in log
