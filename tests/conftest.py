@@ -79,7 +79,7 @@ def make_client():
         )
         request = Mock(side_effect=outcomes) if respond is None else respond
 
-        def complete(system, user, *, response_schema=None):
+        def complete(system, user):
             client.raw_response = None
             client.raw_response = request(system, user)
             return client.raw_response

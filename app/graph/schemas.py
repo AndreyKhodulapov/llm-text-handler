@@ -1,9 +1,7 @@
 import json
-from dataclasses import asdict, dataclass
-from functools import cache
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, create_model, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from app.core.errors import ModelResponseError, require_content
 
@@ -42,17 +40,6 @@ class PreparedPrompt(BaseSchema):
     user_prompt: NonEmptyText
 
 
-@dataclass(frozen=True)
-class WordOverflow:
-    field: str
-    limit: int
-    actual: int
-
-    @property
-    def key(self) -> str:
-        return self.field.replace("key_points.", "point_")
-
-
 class TextResult(BaseSchema):
     summary: NonEmptyText
     key_points: KeyPoints
@@ -60,55 +47,18 @@ class TextResult(BaseSchema):
 
     def check_v2_limits(self) -> None:
         """Validate new V2 generations and examples without rejecting historical reports."""
-        violations = []
-
         def check(field: str, text: str, limit: int) -> None:
             actual = len(text.split())
             if actual > limit:
-                violations.append(WordOverflow(field, limit, actual))
+                raise ModelResponseError(
+                    "word_limit", f"{field}: допустимо не более {limit} слов, получено {actual}.",
+                    field=field, limit=limit, actual=actual,
+                )
 
         check("summary", self.summary, 40)
         for index, point in enumerate(self.key_points):
             check(f"key_points.{index}", point, 20)
         check("helpful_response", self.helpful_response, 60)
-        if violations:
-            raise WordLimitError(self, violations)
-
-
-class WordLimitError(ModelResponseError):
-    def __init__(self, text: TextResult, violations: list[WordOverflow]) -> None:
-        message = " ".join(
-            f"{v.field}: допустимо не более {v.limit} слов, получено {v.actual}." for v in violations
-        )
-        super().__init__("word_limit", message, **asdict(violations[0]))
-        self.text = text
-        self.violations = violations
-
-
-@cache
-def _shortening_schema(keys: tuple[str, ...]) -> type[BaseSchema]:
-    # Only the five fixed output fields can contribute keys.
-    return create_model("ShorterFields", __base__=BaseSchema, **{key: (NonEmptyText, ...) for key in keys})
-
-
-@dataclass(frozen=True)
-class WordRepair:
-    original: TextResult
-    violations: list[WordOverflow]
-
-    @property
-    def schema(self) -> type[BaseSchema]:
-        return _shortening_schema(tuple(v.key for v in self.violations))
-
-    def merge(self, response: str) -> TextResult:
-        patch = parse_model_json(self.schema, response).model_dump()
-        data = self.original.model_dump()
-        for v in self.violations:
-            if v.field.startswith("key_points."):
-                data["key_points"][int(v.field.split(".")[1])] = patch[v.key]
-            else:
-                data[v.field] = patch[v.key]
-        return TextResult.model_validate(data)
 
 
 class StructuredTextResult(BaseSchema):
@@ -119,10 +69,8 @@ class StructuredTextResult(BaseSchema):
     final_answer: NonEmptyText
 
     @classmethod
-    def from_response(
-        cls, response: str, labels: ClassificationResult, *, repair: WordRepair | None = None,
-    ) -> Self:
-        text = repair.merge(response) if repair else parse_model_json(TextResult, response)
+    def from_response(cls, response: str, labels: ClassificationResult) -> "StructuredTextResult":
+        text = parse_model_json(TextResult, response)
         text.check_v2_limits()
         return cls(
             summary=text.summary,

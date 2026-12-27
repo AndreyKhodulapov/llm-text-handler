@@ -216,8 +216,7 @@ def test_corrected_generation_requires_pass_on_corrected_result(
         "word_limit": json.dumps(generator_payload | {"summary": "word " * 41}),
     }
     bad = invalid.get(defect, ModelResponseError(defect, "Private details"))
-    fixed = {"summary": generator_payload["summary"]} if defect == "word_limit" else generator_payload
-    generator = make_client(bad, json.dumps(fixed))
+    generator = make_client(bad, json.dumps(generator_payload))
     judge = make_client(PASS)
     judge_factory = Mock(return_value=judge)
     classifier = make_classifier()
@@ -244,11 +243,6 @@ def test_corrected_generation_requires_pass_on_corrected_result(
     assert snapshot.history[-1].metadata["verdict"] == "PASS"
     assert json.loads(judge.complete.call_args.args[1]) == {"source": source_text, "result": public.response.model_dump()}
     initial, correction = [entry.args[1] for entry in generator.complete.call_args_list]
-    if defect == "word_limit":
-        assert json.loads(correction) == {
-            "source": source_text, "fields": {"summary": {"actual": 41, "limit": 40}},
-        }
-        return
     assert correction.startswith(initial)
     data = json.loads(correction.removeprefix(initial))
     if defect == "duplicate_key":
@@ -304,8 +298,7 @@ def test_repeated_invalid_generation_stops_at_revalidate(
         response = json.dumps(generator_payload | {"summary": "слово " * 41})
     else:
         response = "Текст вместо JSON"
-    retry = json.dumps({"summary": "слово " * 41}) if failure == "word_limit" else response
-    generator = make_client(response, retry)
+    generator = make_client(response, response)
     judge_factory = Mock()
     classifier = make_classifier()
     graph = build_pipeline(classifier, lambda: generator, judge_client_factory=judge_factory)
@@ -330,7 +323,6 @@ def test_repeated_invalid_generation_stops_at_revalidate(
         assert step.metadata == {
             "generation_number": 2,
             "error_kind": "generator_format", "reason": "word_limit", "field": "summary", "limit": 40, "actual": 41,
-            "violations": [{"field": "summary", "limit": 40, "actual": 41}],
         }
     snapshot = store.get(state.context.run_id, state.context.user_id)
     assert (snapshot.status, snapshot.current_node, snapshot.result) == ("failed", "revalidate", None)

@@ -6,15 +6,12 @@ from typing import Literal, Protocol, Self
 from uuid import UUID, uuid4
 
 from openai import APIError
-from pydantic import BaseModel
 
 from app.graph.extraction import ExtractedMeaning
 from app.graph.graph import StepTrace, StopReason
 from app.graph.prompts import CorrectionFeedback
 from app.graph.routing import InstructionLanguage
-from app.graph.schemas import (
-    ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult, WordRepair,
-)
+from app.graph.schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
 from app.models.llm_client import complete_with_retry
 
 type RunStatus = Literal["queued", "running", "succeeded", "failed"]
@@ -26,9 +23,7 @@ class GenerationClient(Protocol):
     metadata: dict[str, object]
     usage: dict[str, int | None] | None
 
-    def complete(
-        self, system_prompt: str, user_prompt: str, /, *, response_schema: type[BaseModel] | None = None,
-    ) -> str: ...
+    def complete(self, system_prompt: str, user_prompt: str, /) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -58,7 +53,7 @@ class PipelineState:
     judge_format_reason: str | None = None
     # Only --record local retains previous prompts and generator outputs.
     generations: list[dict[str, object]] | None = field(default=None, repr=False)
-    correction_feedback: CorrectionFeedback | WordRepair | None = field(default=None, repr=False)
+    correction_feedback: CorrectionFeedback | None = None
     raw_response: str | None = None
     candidate: StructuredTextResult | None = None
     result: StructuredTextResult | None = None
@@ -111,13 +106,10 @@ class PipelineState:
                     "raw_response": client.raw_response,
                 })
 
-        def request() -> str:
-            if role == "generator" and isinstance(self.correction_feedback, WordRepair):
-                return client.complete(system_prompt, user_prompt, response_schema=self.correction_feedback.schema)
-            return client.complete(system_prompt, user_prompt)
-
         try:
-            return complete_with_retry(request, on_attempt=record_attempt)
+            return complete_with_retry(
+                lambda: client.complete(system_prompt, user_prompt), on_attempt=record_attempt,
+            )
         except APIError:
             self.step_metadata["error_kind"] = f"{role}_call"
             for key in ("reason", "retryable", "status_code"):

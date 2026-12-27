@@ -157,7 +157,7 @@ def log_node(run_id: UUID, step: StepTrace) -> None:
         judge_attempt=meta.get("judge_attempt"), duration_ms=round(step.duration_ms, 3),
         outcome=outcome,
         stage=step.error_stage, error_type=step.error_type, error_kind=kind,
-        reason=meta.get("reason"), field=meta.get("field"), violations=meta.get("violations"),
+        reason=meta.get("reason"), field=meta.get("field"),
         limit=meta.get("limit"), actual=meta.get("actual"), status_code=meta.get("status_code"),
         retryable=meta.get("retryable"), verdict=meta.get("verdict"), issues=meta.get("issues"),
         route=meta.get("route"),
