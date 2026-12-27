@@ -23,6 +23,7 @@ from tqdm import tqdm
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SAMPLES = SCRIPT_DIR.parent / "sample_inputs"
+PENDING_REPORT_INTERVAL = 15
 
 
 class DemoError(Exception):
@@ -127,8 +128,10 @@ class Run:
             raise DemoError("Некорректный UUID запуска") from None
         self.report(f"queued  run_id={self.run_id}")
 
-    async def poll(self, client: httpx.AsyncClient, args: argparse.Namespace) -> None:
+    async def poll(self, client: httpx.AsyncClient, args: argparse.Namespace, progress: tqdm) -> None:
         url = f"/v1/request/{quote(args.user_name, safe='')}/{self.run_id}"
+        next_report = None
+        interactive = sys.stderr.isatty() and sys.stdout.isatty()
         while True:
             response = await client.get(url)
             if response.status_code == 503:
@@ -136,7 +139,12 @@ class Run:
             else:
                 match read_json(response, 200):
                     case {"status": "PENDING", "response": None}:
-                        pass
+                        now = perf_counter()
+                        if next_report is None or (not interactive and now >= next_report):
+                            self.report("PENDING")
+                            next_report = now + PENDING_REPORT_INTERVAL
+                        if interactive:
+                            progress.set_postfix_str(f"PENDING  {now - self.started:.0f}s  {self.path.name}")
                     case {"status": "DONE", "response": dict() as result}:
                         self.outcome = "DONE"
                         self.report("DONE\n" + json.dumps(result, ensure_ascii=False, indent=2))
@@ -154,16 +162,17 @@ class Run:
         try:
             async with asyncio.timeout(args.timeout):
                 await self.submit(client, args.user_name)
-                await self.poll(client, args)
+                await self.poll(client, args, progress)
         except TimeoutError:
             raise DemoError(f"Истёк лимит времени на документ ({args.timeout:g} с)") from None
         except httpx.HTTPError as exc:
             raise DemoError(f"{exc.request.method} {type(exc).__name__}") from exc
         finally:
+            progress.set_postfix_str("", refresh=False)
             if self.outcome is None:
                 self.report("Итог обработки неизвестен")
         progress.update()
-        print(f"Обработано файлов: {progress.n}/{progress.total}", file=self.log, flush=True)
+        write(self.log, f"Обработано файлов: {progress.n}/{progress.total}")
 
 
 async def run_demo(args: argparse.Namespace, log: TextIO) -> int:
@@ -174,7 +183,10 @@ async def run_demo(args: argparse.Namespace, log: TextIO) -> int:
     started = perf_counter()
     try:
         async with httpx.AsyncClient(base_url=args.base_url, timeout=args.http_timeout) as client:
-            with tqdm(total=len(runs), desc="Обработано файлов", unit="файл", mininterval=0) as progress:
+            with tqdm(
+                total=len(runs), mininterval=0, dynamic_ncols=True,
+                bar_format="Обработано {n_fmt}/{total_fmt}{postfix} |{bar}|",
+            ) as progress:
                 async with asyncio.TaskGroup() as group:
                     for run in runs[:split]:
                         await run.execute(client, args, progress)
