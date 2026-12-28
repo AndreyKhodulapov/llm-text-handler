@@ -1,4 +1,4 @@
-"""Запуск с PIPELINE_DEBUG=true и PIPELINE_LOG_FILE=logs/pipeline.log на сервере.
+"""Отправка примеров в запущенный сервис и опрос результатов по run_id.
 
 python scripts/run_demo.py
 Клиент дублирует вывод в demo_*.log рядом со скриптом.
@@ -9,7 +9,6 @@ import asyncio
 import json
 import math
 import random
-import re
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -20,12 +19,11 @@ from urllib.parse import quote
 from uuid import UUID
 
 import httpx
-from dotenv import dotenv_values
 from tqdm import tqdm
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 SAMPLES = SCRIPT_DIR.parent / "sample_inputs"
-PROGRESS = re.compile(r"\[stage=([\w-]+), status=(queued|running|failed)\]\Z")
+PENDING_REPORT_INTERVAL = 15
 
 
 class DemoError(Exception):
@@ -34,7 +32,7 @@ class DemoError(Exception):
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Отправить sample_inputs/*.txt в сервис с PIPELINE_DEBUG=true и заданным PIPELINE_LOG_FILE.",
+        description="Отправить sample_inputs/*.txt в сервис и дождаться результатов.",
         epilog="Результаты выводятся в терминал и в demo_*.log рядом со скриптом.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
@@ -96,16 +94,6 @@ def read_json(response: httpx.Response, expected: int) -> dict:
     return data
 
 
-def check_log_file() -> None:
-    env_file = SCRIPT_DIR.parent / ".env"
-    try:
-        path = dotenv_values(env_file).get("PIPELINE_LOG_FILE")
-    except (OSError, UnicodeError) as exc:
-        raise DemoError(f"Не удалось прочитать {env_file}: {exc}") from exc
-    if not path or not path.strip():
-        raise DemoError(f"Задайте PIPELINE_LOG_FILE=logs/pipeline.log в {env_file} и перезапустите сервис")
-
-
 def write(log: TextIO, message: str, *, error: bool = False) -> None:
     stream = sys.stderr if error else sys.stdout
     with tqdm.external_write_mode(file=stream):
@@ -140,34 +128,33 @@ class Run:
             raise DemoError("Некорректный UUID запуска") from None
         self.report(f"queued  run_id={self.run_id}")
 
-    async def poll(self, client: httpx.AsyncClient, args: argparse.Namespace) -> None:
+    async def poll(self, client: httpx.AsyncClient, args: argparse.Namespace, progress: tqdm) -> None:
         url = f"/v1/request/{quote(args.user_name, safe='')}/{self.run_id}"
-        previous = ("queued", "queued")
+        next_report = None
+        interactive = sys.stderr.isatty() and sys.stdout.isatty()
         while True:
             response = await client.get(url)
             if response.status_code == 503:
                 self.report(f"{http_error(response)} — повторяю GET")
             else:
-                data = read_json(response, 200)
-                if data.get("status") == "DONE" and isinstance(data.get("response"), dict):
-                    self.outcome = "DONE"
-                    self.report("DONE\n" + json.dumps(data["response"], ensure_ascii=False, indent=2))
-                    return
-                if data.get("status") != "PENDING" or data.get("response") is not None:
-                    raise DemoError("Неожиданный ответ при чтении результата")
-                match = PROGRESS.search(str(data.get("message_for_user", "")))
-                if not match:
-                    raise DemoError(
-                        "Включите PIPELINE_DEBUG=true в настройках сервиса, "
-                        "перезапустите сервис и повторите прогон"
-                    )
-                stage, status = match.groups()
-                if (stage, status) != previous:
-                    self.report(f"{stage}  {status}")
-                    previous = (stage, status)
-                if status == "failed":
-                    self.outcome = "failed"
-                    return
+                match read_json(response, 200):
+                    case {"status": "PENDING", "response": None}:
+                        now = perf_counter()
+                        if next_report is None or (not interactive and now >= next_report):
+                            self.report("PENDING")
+                            next_report = now + PENDING_REPORT_INTERVAL
+                        if interactive:
+                            progress.set_postfix_str(f"PENDING  {now - self.started:.0f}s  {self.path.name}")
+                    case {"status": "DONE", "response": dict() as result}:
+                        self.outcome = "DONE"
+                        self.report("DONE\n" + json.dumps(result, ensure_ascii=False, indent=2))
+                        return
+                    case {"status": "FAILED", "response": None, "message_for_user": str(message)}:
+                        self.outcome = "FAILED"
+                        self.report(f"FAILED  {message}")
+                        return
+                    case _:
+                        raise DemoError("Неожиданный ответ при чтении результата")
             await asyncio.sleep(args.poll_interval)
 
     async def execute(self, client: httpx.AsyncClient, args: argparse.Namespace, progress: tqdm) -> None:
@@ -175,16 +162,17 @@ class Run:
         try:
             async with asyncio.timeout(args.timeout):
                 await self.submit(client, args.user_name)
-                await self.poll(client, args)
+                await self.poll(client, args, progress)
         except TimeoutError:
             raise DemoError(f"Истёк лимит времени на документ ({args.timeout:g} с)") from None
         except httpx.HTTPError as exc:
             raise DemoError(f"{exc.request.method} {type(exc).__name__}") from exc
         finally:
+            progress.set_postfix_str("", refresh=False)
             if self.outcome is None:
                 self.report("Итог обработки неизвестен")
         progress.update()
-        print(f"Обработано файлов: {progress.n}/{progress.total}", file=self.log, flush=True)
+        write(self.log, f"Обработано файлов: {progress.n}/{progress.total}")
 
 
 async def run_demo(args: argparse.Namespace, log: TextIO) -> int:
@@ -194,9 +182,11 @@ async def run_demo(args: argparse.Namespace, log: TextIO) -> int:
     write(log, f"seed={args.seed}  documents={len(runs)}  parallel_final={args.parallel_final}")
     started = perf_counter()
     try:
-        check_log_file()
         async with httpx.AsyncClient(base_url=args.base_url, timeout=args.http_timeout) as client:
-            with tqdm(total=len(runs), desc="Обработано файлов", unit="файл", mininterval=0) as progress:
+            with tqdm(
+                total=len(runs), mininterval=0, dynamic_ncols=True,
+                bar_format="Обработано {n_fmt}/{total_fmt}{postfix} |{bar}|",
+            ) as progress:
                 async with asyncio.TaskGroup() as group:
                     for run in runs[:split]:
                         await run.execute(client, args, progress)
@@ -208,7 +198,7 @@ async def run_demo(args: argparse.Namespace, log: TextIO) -> int:
 
     submitted = sum(run.run_id is not None for run in runs)
     succeeded = sum(run.outcome == "DONE" for run in runs)
-    failed = sum(run.outcome == "failed" for run in runs)
+    failed = sum(run.outcome == "FAILED" for run in runs)
     write(
         log,
         f"selected={len(runs)}  submitted={submitted}  succeeded={succeeded}  failed={failed}  "

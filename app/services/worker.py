@@ -19,6 +19,8 @@ def process_run(
         save_snapshot_with_retry(runs, RunSnapshot.reading_document(context))
         stage = "read_document"
         text = documents.read(context)
+        stage = "create_run"
+        state = PipelineState(text=text, context=context)
     except Exception as exc:
         failed = RunSnapshot.failed_before_graph(context, stage, exc)
         save_snapshot_with_retry(runs, failed)
@@ -28,7 +30,7 @@ def process_run(
         )
         return
 
-    execute_graph(graph, PipelineState(text=text, context=context), runs)
+    execute_graph(graph, state, runs)
 
 
 async def run_worker(

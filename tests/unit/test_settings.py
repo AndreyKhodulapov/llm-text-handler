@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.core.settings import LLMSettings, QueueSettings, documents_dir, pipeline_debug, pipeline_log_file
+from app.core.settings import LLMSettings, QueueSettings, documents_dir, pipeline_log_file
 
 
 def test_documents_dir(monkeypatch, tmp_path):
@@ -24,21 +24,6 @@ def test_pipeline_log_file(monkeypatch, value, expected):
     else:
         monkeypatch.setenv("PIPELINE_LOG_FILE", value)
     assert pipeline_log_file() == expected
-
-
-@pytest.mark.parametrize(("value", "expected"), [(None, False), ("false", False), (" True ", True)])
-def test_pipeline_debug(monkeypatch, value, expected):
-    if value is None:
-        monkeypatch.delenv("PIPELINE_DEBUG", raising=False)
-    else:
-        monkeypatch.setenv("PIPELINE_DEBUG", value)
-    assert pipeline_debug() is expected
-
-
-def test_pipeline_debug_rejects_invalid_value(monkeypatch):
-    monkeypatch.setenv("PIPELINE_DEBUG", "invalid")
-    with pytest.raises(ValueError, match="PIPELINE_DEBUG"):
-        pipeline_debug()
 
 
 @pytest.fixture

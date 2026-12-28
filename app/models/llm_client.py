@@ -72,7 +72,8 @@ class LLMClient:
         )
         self.calls = 0
         self.usage = None
-        self._model = model
+        self.model = model
+        self.raw_response: str | None = None
         self._generation = generation
         self._response_format: ResponseFormat = {"type": "json_object"}
         if response_schema is not None:
@@ -94,10 +95,11 @@ class LLMClient:
 
     def complete(self, system_prompt: str, text: str) -> str:
         self.calls += 1
+        self.raw_response = None
         self.usage = None
         self.metadata = {}
         completion = self._client.chat.completions.create(
-            model=self._model,
+            model=self.model,
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": text},
@@ -127,10 +129,13 @@ class LLMClient:
 
         choice = choices[0]
         self.metadata["finish_reason"] = getattr(choice, "finish_reason", None)
+        message = getattr(choice, "message", None)
+        content = getattr(message, "content", None)
+        if isinstance(content, str):
+            self.raw_response = content
         if self.metadata["finish_reason"] == "length":
             raise ModelResponseError("truncated_response", "Ответ модели был обрезан по лимиту токенов.")
 
-        message = getattr(choice, "message", None)
         if not hasattr(message, "content"):
             raise ModelResponseError("malformed_response", "В ответе модели отсутствует сообщение или его содержимое.")
-        return require_content(message.content)
+        return require_content(content)

@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 from openai import APIError
 
 from app.graph.extraction import ExtractedMeaning
-from app.graph.graph import END, StepTrace, StopReason
+from app.graph.graph import StepTrace, StopReason
 from app.graph.prompts import CorrectionFeedback
 from app.graph.routing import InstructionLanguage
 from app.graph.schemas import ClassificationResult, JudgeResult, PipelineResponse, PreparedPrompt, StructuredTextResult
@@ -18,6 +18,8 @@ type RunStatus = Literal["queued", "running", "succeeded", "failed"]
 
 
 class GenerationClient(Protocol):
+    model: str
+    raw_response: str | None
     metadata: dict[str, object]
     usage: dict[str, int | None] | None
 
@@ -55,7 +57,6 @@ class PipelineState:
     raw_response: str | None = None
     candidate: StructuredTextResult | None = None
     result: StructuredTextResult | None = None
-    needs_judge: bool = False
     self_check: JudgeResult | None = None
     generation_calls: int = 0
     judge_calls: int = 0
@@ -64,10 +65,6 @@ class PipelineState:
     @property
     def can_correct(self) -> bool:
         return self.instruction_language == "ru" and self.generation_number == 1
-
-    @property
-    def force_judge(self) -> bool:
-        return isinstance(self.correction_feedback, JudgeResult)
 
     @property
     def can_retry_judge(self) -> bool:
@@ -99,7 +96,15 @@ class PipelineState:
                 self.generation_calls += 1
                 self.step_metadata["calls"] = self.generation_calls
             if self.on_attempt is not None:
-                self.on_attempt(role, self.generation_number, attempt)
+                # Keep the full response out of step history and progress snapshots.
+                self.on_attempt(role, self.generation_number, {
+                    **attempt,
+                    "judge_attempt": self.judge_attempt if role == "judge" else None,
+                    "model": client.model,
+                    "actual_model": client.metadata.get("actual_model"),
+                    "finish_reason": client.metadata.get("finish_reason"),
+                    "raw_response": client.raw_response,
+                })
 
         try:
             return complete_with_retry(
@@ -175,13 +180,12 @@ class RunSnapshot:
             return "execution_error"
         return str(self.history[-1].metadata.get("error_kind", "execution_error"))
 
-    def to_response(self, *, debug: bool = False) -> PipelineResponse:
+    def to_response(self) -> PipelineResponse:
         """Only a successfully completed run can publish its candidate."""
+        if self.status == "failed":
+            return PipelineResponse.failed()
         if self.status != "succeeded":
-            return PipelineResponse.pending(
-                stage=self.current_node or self.status, status=self.status, debug=debug,
-            )
-        suffix = f" [stage={END}, status={self.status}]" if debug else ""
+            return PipelineResponse.pending()
         return PipelineResponse(
-            status="DONE", message_for_user=f"Ваш запрос успешно обработан{suffix}", response=self.result,
+            status="DONE", message_for_user="Ваш запрос успешно обработан", response=self.result,
         )

@@ -34,12 +34,12 @@ async def submit_run(
 
 @router.get(RESULT_PATH, responses=RESULT_RESPONSES, summary="Получить результат обработки")
 async def get_run(request: Request, user_name: str, run_id: UUID) -> PipelineResponse:
-    """Только DONE содержит результат. При PIPELINE_DEBUG=true сообщение включает этап и статус запуска.
+    """При PENDING повторите запрос. DONE и FAILED завершают опрос.
 
-    PENDING с status=failed означает завершение с ошибкой. Чужой и неизвестный UUID дают одинаковый ответ 404.
+    Только DONE содержит результат. Чужой и неизвестный UUID дают одинаковый ответ 404.
     """
     service: RunService = request.app.state.run_service
     snapshot = service.get(user_name, run_id)
     if snapshot is None:
         raise HTTPException(status_code=404, detail=NOT_FOUND)
-    return snapshot.to_response(debug=request.app.state.debug)
+    return snapshot.to_response()

@@ -76,41 +76,6 @@ def test_build_selects_instructions_and_example(
         assert "Пример входа" not in system_prompt
 
 
-def test_self_check_records_nli(
-    graph_threshold, source_text, labels, generator_payload, make_classifier,
-):
-    state = PipelineState(source_text)
-    classifier = make_classifier(scores=[0.8, 0.9, 0.4, 0.7])
-    nodes.extract(state, classifier=classifier)
-    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
-
-    nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
-
-    assert state.needs_judge is True
-    assert state.step_result == "min_entailment=0.4, threshold=0.5, needs_judge=True"
-    assert state.step_metadata["entailment"] == {
-        "summary": 0.8, "key_points[0]": 0.9, "key_points[1]": 0.4, "key_points[2]": 0.7,
-    }
-    assert state.step_metadata["min_entailment"] == 0.4
-    assert state.step_metadata["threshold"] == graph_threshold
-
-
-@pytest.mark.parametrize(("score", "needs_judge"), [(0.4, True), (0.5, False)])
-def test_self_check_routes_by_minimum_nli(
-    score, needs_judge, graph_threshold, source_text, generator_payload, labels, make_classifier,
-):
-    state = PipelineState(source_text)
-    classifier = make_classifier(scores=[0.9, score, 0.9, 0.9])
-    nodes.extract(state, classifier=classifier)
-    state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
-
-    nodes.self_check(state, classifier=classifier, threshold=graph_threshold)
-
-    assert state.needs_judge is needs_judge
-    assert state.step_metadata["route"] == ("low_nli" if needs_judge else "nli_pass")
-    assert state.step_metadata["min_entailment"] == score
-
-
 @pytest.mark.parametrize("verdict", ["PASS", "FAIL"])
 def test_judge_sends_source_and_five_fields_and_records_verdict(
     verdict, source_text, generator_payload, labels, make_classifier, make_client,
@@ -122,11 +87,10 @@ def test_judge_sends_source_and_five_fields_and_records_verdict(
     judge = make_client(json.dumps(answer), model="test-judge")
     factory = Mock(return_value=judge)
 
-    nodes.judge(state, client_factory=factory)
+    nodes.self_check(state, client_factory=factory)
     if verdict == "FAIL":
         assert state.step_metadata["error_kind"] == "judge_rejected"
         assert state.correction_feedback == state.self_check
-        assert state.force_judge
         assert state.result is None
     else:
         assert state.correction_feedback is None
@@ -166,10 +130,9 @@ def test_invalid_judge_output_has_no_invented_verdict_or_issues(
     state.candidate = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
     judge = make_client(response)
 
-    nodes.judge(state, client_factory=lambda: judge)
+    nodes.self_check(state, client_factory=lambda: judge)
 
     assert state.correction_feedback is None
-    assert not state.force_judge
     assert state.can_retry_judge and state.judge_format_reason == reason
     assert state.step_metadata["judge_attempt"] == 1
     assert state.result is None
@@ -198,7 +161,6 @@ def test_validation_records_schema_defects(
     assert isinstance(state.correction_feedback, ModelResponseError)
     assert state.correction_feedback.reason == reason
     assert state.candidate is state.result is None
-    assert not state.force_judge
     assert state.step_metadata["error_kind"] == "generator_format"
     assert state.step_metadata["reason"] == reason
     assert state.step_metadata.get("field") == field
@@ -221,7 +183,6 @@ def test_corrective_generation_reuses_labels_and_v2_validation(
     assert state.generation_number == 2
     assert state.raw_response is state.candidate is state.result is None
     assert not state.can_correct
-    assert not state.force_judge
     with pytest.raises(ValueError, match="Нет доступного исправления"):
         nodes.build_fallback(state)
     if too_long:

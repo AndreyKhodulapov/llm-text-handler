@@ -29,6 +29,7 @@ def test_malformed_completion_is_a_model_error(monkeypatch, choices):
         client.complete("Instructions", "Input")
 
     assert error.value.reason == "malformed_response"
+    assert client.raw_response is None
     assert "Private" not in str(error.value)
     create.assert_called_once()
 
@@ -64,6 +65,11 @@ def test_client_raises_on_incomplete_response(
     assert client.calls == 1
     assert client.usage == {"prompt_tokens": 11, "completion_tokens": 5, "reasoning_tokens": 3}
     assert client.metadata["finish_reason"] == (finish_reason if has_choices else None)
+    assert client.raw_response == content
+    create.side_effect = APIConnectionError(request=Request("POST", "http://localhost"))
+    with pytest.raises(APIConnectionError):
+        client.complete("Instructions", "Input")
+    assert client.raw_response is None and client.usage is None and not client.metadata
 
 
 @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504])

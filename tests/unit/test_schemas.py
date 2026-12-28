@@ -42,7 +42,7 @@ def test_public_response_requires_all_fields_even_when_result_is_null(field):
 
 
 @pytest.mark.parametrize(("status", "with_result"), [
-    ("failed", False), ("DONE", False), ("PENDING", True), ("VALIDATION_ERROR", True),
+    ("failed", False), ("DONE", False), ("PENDING", True), ("FAILED", True), ("VALIDATION_ERROR", True),
 ])
 def test_public_response_rejects_unknown_or_inconsistent_status(status, with_result, generator_payload, labels):
     result = StructuredTextResult.from_response(json.dumps(generator_payload), labels)
